@@ -1,0 +1,31 @@
+healthCheckTimeout: 300
+globalTTL: 900
+
+models:
+  gemma4-26b-q4-mtp:
+    name: "Gemma 4 26B-A4B Q4_K_M + MTP"
+    cmd: >-
+      llama-server
+      --host 127.0.0.1 --port ${PORT}
+      -m /models/gemma-4-26b-a4b-it/gemma-4-26B-A4B-it-UD-Q4_K_M.gguf
+      --model-draft /models/gemma-4-26b-a4b-it/MTP/mtp-gemma-4-26B-A4B-it-Q8_0.gguf
+      --spec-type draft-mtp --spec-draft-n-max 2
+      -a gemma4-26b-q4-mtp
+      -c 131072 -n 8192 -fa on -np 1
+      -ctk q8_0 -ctv q8_0
+      -fit on -fitt 1536
+      --reasoning off --no-reasoning-preserve --jinja
+      --temp 1.0 --top-p 0.95 --top-k 64
+
+  gemma4-26b-iq3:
+    name: "Gemma 4 26B-A4B IQ3_S"
+    cmd: >-
+      llama-server
+      --host 127.0.0.1 --port ${PORT}
+      -m /models/gemma-4-26b-a4b-it/gemma-4-26B-A4B-it-UD-IQ3_S.gguf
+      -a gemma4-26b-iq3
+      -c 131072 -n 8192 -fa on -np 1
+      -ctk q8_0 -ctv q8_0
+      -fit on -fitt 1536
+      --reasoning off --no-reasoning-preserve --jinja
+      --temp 1.0 --top-p 0.95 --top-k 64

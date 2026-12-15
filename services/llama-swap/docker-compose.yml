@@ -1,0 +1,17 @@
+services:
+  llama-swap:
+    image: ghcr.io/mostlygeek/llama-swap:unified-cuda13
+    container_name: llama-swap
+    restart: unless-stopped
+    ports:
+      - "8086:8080"
+    volumes:
+      - /home/titan/models:/models:ro
+      - /home/titan/llama-swap/config:/etc/llama-swap/config:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

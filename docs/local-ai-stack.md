@@ -5,10 +5,14 @@ The earlier Ollama + Open WebUI setup is kept below for reference.
 
 ## Current: llama-swap and LibreChat
 - **llama-swap** serves GGUF models through llama.cpp with an
-  OpenAI-compatible API (port 9292), loading a model on the first request
+  OpenAI-compatible API (port 8086), loading a model on the first request
   and unloading it after a timeout. It runs in Docker with GPU access.
-- **LibreChat** (port 3080) is the chat front end. Its stack also runs
+- **LibreChat** (port 3080) is the chat front end, reaching llama-swap at
+  `host.docker.internal:8086`. Its stack also runs
   `rag_api`, `vectordb`, `chat-mongodb` and `chat-meilisearch`.
+
+Compose files and configs: [services/llama-swap](../services/llama-swap/)
+and [services/librechat](../services/librechat/).
 
 The configs and LibreChat's database live in the home directory and come
 back with a restore. The models (about 28 GB) don't; they're excluded from

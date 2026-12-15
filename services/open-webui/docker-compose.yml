@@ -1,0 +1,37 @@
+services:
+  tika:
+    image: apache/tika:4.0.0-full
+    container_name: tika
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9998:9998"
+    mem_limit: 4g
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    restart: always
+    depends_on:
+      - tika
+    ports:
+      - "3003:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    dns:
+      - 1.1.1.1
+      - 9.9.9.9
+    environment:
+      - ENABLE_KB_EXEC=True
+    volumes:
+      - open-webui:/app/backend/data
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  open-webui:
+    external: true

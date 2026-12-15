@@ -12,4 +12,4 @@ services:
       - /home/titan/audiobookshelf/books:/books # Default destination for book downloads
       - /home/titan/shelfmark/config:/config # App configuration
       # Required for torrent / usenet - path must match your download client's volume exactly
-      - /home/titan/qbittorrent/downloads:/downloads
+      - /home/titan/media/downloads:/data/downloads

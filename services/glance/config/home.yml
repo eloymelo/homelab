@@ -66,12 +66,6 @@
             - title: Dockhand
               url: http://your-server-ip:3002/
               icon: di:dockhand.png
-            - title: Cockpit
-              url: http://your-server-ip:9090/
-              check-url: https://your-server-ip:9090/
-              allow-insecure: true
-              icon: di:cockpit
-              alt-status-codes: [301]
             - title: Syncthing
               url: http://your-server-ip:8384/
               icon: di:syncthing
@@ -151,10 +145,6 @@
           groups:
             - title: Infra
               links:
-                - title: Cockpit
-                  url: https://your-server-ip:9090/
-                  icon: di:cockpit
-                  same-tab: true
                 - title: NPM
                   url: http://your-server-ip:81/
                   icon: di:nginx-proxy-manager

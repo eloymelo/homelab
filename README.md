@@ -4,7 +4,7 @@ Personal homelab running self-hosted services on a Linux server, now
 Debian 13 (moved from Fedora in December 2026). Built and maintained as a
 hands-on infrastructure learning environment and portfolio.
 
-Around 25 containerised services behind a single reverse proxy with
+Around 35 containerised services behind a single reverse proxy with
 wildcard TLS, network-wide DNS filtering, private remote access over a
 mesh VPN, and automated nightly backups with failure alerting.
 
@@ -19,7 +19,8 @@ mesh VPN, and automated nightly backups with failure alerting.
 | [Glance](services/glance/) | Homepage dashboard | 8095 |
 | [Beszel](services/beszel/) | Monitoring hub | 8090 |
 | [Beszel Agent](services/beszel-agent/) | Metrics collector | 45876 |
-| [Termix](services/termix/) | Browser-based SSH and RDP client | 8081 |
+| [Termix](services/termix/) | Browser-based SSH client | 8081 |
+| [Scrutiny](services/scrutiny/) | Disk SMART dashboard | 8080 |
 
 ### Media
 | Service | Purpose | Port |
@@ -38,25 +39,31 @@ mesh VPN, and automated nightly backups with failure alerting.
 | [Navidrome](services/navidrome/) | Music streaming | 4533 |
 | [Audiobookshelf](services/audiobookshelf/) | Audiobooks and podcasts | 13378 |
 | [Immich](services/immich/) | Photo and video library | 2283 |
+| [Shelfmark](services/shelfmark/) | Ebook and audiobook downloads | 8084 |
 
 ### Storage, productivity and reference
 | Service | Purpose | Port |
 |---------|---------|------|
-| [Nextcloud AIO](services/nextcloud/) | File sync and collaboration | 8080, 11000 |
+| [Nextcloud AIO](services/nextcloud/) | File sync and collaboration | 8083, 11000 |
 | [Zerobyte](services/zerobyte/) | Restic backup management UI | 4096 |
 | [Vaultwarden](services/vaultwarden/) | Password manager | 8001 |
-| [Actual](services/actual/) | Personal budgeting | 3004 |
-| [Kiwix](services/kiwix/) | Offline Wikipedia and ZIM archives | 8199 |
+| [Actual](services/actual/) | Personal budgeting | 5006 |
+| [Wallos](services/wallos/) | Subscription tracker | 8282 |
+| [Paperless-ngx](services/paperless/) | Document archive with OCR | 8010 |
+| [Stirling-PDF](services/stirling-pdf/) | PDF toolbox | 8085 |
+| [Syncthing](services/syncthing/) | Peer-to-peer file sync | 8384 |
 
 ### Search and AI
 | Service | Purpose | Port |
 |---------|---------|------|
 | [SearXNG](services/searxng/) | Private metasearch engine | 8888 |
+| [Redlib](services/redlib/) | Private Reddit front end | 8082 |
+| [llama-swap](services/llama-swap/) | Local models through llama.cpp, loaded on demand | 8086 |
+| [LibreChat](services/librechat/) | Chat front end for local and cloud models | 3080 |
+| [Open WebUI](services/open-webui/) | Previous chat front end | 3003 |
 
-Local models run through llama-swap (llama.cpp, port 9292) with
-LibreChat (port 3080) as the chat front end, both in Docker with GPU
-access. See [docs/local-ai-stack.md](docs/local-ai-stack.md), which also
-keeps the earlier Ollama and Open WebUI setup.
+See [docs/local-ai-stack.md](docs/local-ai-stack.md), which also keeps the
+earlier Ollama setup.
 
 ## Guides
 | Guide | Description |

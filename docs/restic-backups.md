@@ -1,133 +1,175 @@
 # Restic Backups and Healthchecks.io
 
-Nightly deduplicated backups to an external drive, with a dead-man's
-switch that alerts if a run is missed or fails.
+Nightly deduplicated backups of the whole home directory and `/etc` to an
+external drive, with a dead-man's switch that alerts if a run is missed or
+fails. System snapshots with Timeshift sit on the same drive.
 
 ## Initialise the repository, first time only
 ```bash
-sudo mkdir -p /media/backup1/restic-repo
-sudo restic init --repo /media/backup1/restic-repo
+sudo mkdir -p /media/backup/restic-repo
+sudo restic init --repo /media/backup/restic-repo
 ```
 
-Store the resulting password in a password manager immediately. The
-repository is unrecoverable without it. It must never appear in this
-repo, in a script committed here, or in any documentation.
+Store the resulting password in a password manager immediately, and in
+one that does **not** run on this server. The repository is unrecoverable
+without it, and a vault hosted on the server is gone exactly when you need
+the password. It must never appear in this repo, in a script committed
+here, or in any documentation.
 
-## Mounting the backup drive
-If the drive has no partition table and ext4 was written to the raw
-device, mount the whole disk, not a partition:
+## The backup drive
+Mount by UUID with `nofail`, so a missing drive doesn't block boot, and a
+short device timeout:
+
+```
+UUID=<uuid> /media/backup ext4 defaults,nofail,x-systemd.device-timeout=10s 0 2
+```
 
 ```bash
-lsblk
-sudo mkdir -p /media/backup1
-sudo mount /dev/sdX /media/backup1
+sudo mkdir -p /media/backup
+sudo systemctl daemon-reload
+sudo mount /media/backup
 ```
 
-Add it to `/etc/fstab` using its UUID from `blkid`, with `nofail` so a
-missing drive does not block boot:
+If the drive has no partition table and ext4 was written to the raw
+device, use the whole disk's UUID.
 
+### USB enclosures with a JMicron bridge
+The JMS578 (`152d:0578`) misbehaves under UAS. Force plain
+`usb-storage`:
+
+```bash
+echo 'options usb-storage quirks=152d:0578:u' | sudo tee /etc/modprobe.d/jmicron-no-uas.conf
+sudo update-initramfs -u     # Debian; on Fedora: sudo dracut -f
+sudo reboot
+cat /sys/module/usb_storage/parameters/quirks        # 152d:0578:u
+sudo dmesg | grep -i usb-storage                     # Quirks match for vid 152d pid 0578
 ```
-UUID=<uuid> /media/backup1 ext4 defaults,nofail 0 2
+
+Replace the ID with your bridge's, from `lsusb`. JMicron bridges also
+often report a placeholder serial (`0123456789ABCDEF`), so their
+`/dev/disk/by-id` names can collide; use UUIDs.
+
+## Secrets live in root-only files
 ```
+/etc/restic/              700 root
+├── backup.sh             700
+├── excludes              600
+├── healthcheck.url       600
+└── password              600
+```
+
+The password file is written by hand (paste from the password manager
+into `nano`), never echoed on the command line where it would land in the
+shell history.
 
 ## Healthchecks.io
-Create a check with a period of 1 day and about an hour of grace time.
-Copy its ping URL. That URL contains a UUID which acts as a bearer token
-for the check, so treat it as a secret. Put it in an untracked file or
-edit the script directly on the server, and keep the real value out of
-version control.
+Create a check with a period of 1 day and a grace time that covers the
+longest run (the first run after a restore re-reads everything, see
+below). Copy its ping URL into `/etc/restic/healthcheck.url`. That URL
+contains a UUID which acts as a bearer token for the check, so treat it as
+a secret.
 
-## /etc/restic/backup.sh
-```bash
-#!/bin/bash
-export RESTIC_REPOSITORY=/media/backup1/restic-repo
-export RESTIC_PASSWORD_FILE=/etc/restic/password
-export HOME=/root
+## What gets backed up
+Everything under the home directory and `/etc`, minus an exclude file.
+Backing up the whole home rather than a list of folders means new services
+are covered automatically, and compose files come along with their data.
 
-HC_URL="https://hc-ping.com/YOUR-UUID-HERE"
-LOGFILE="/var/log/restic-backup.log"
+`/etc/restic/excludes`:
 
-echo "=== Backup started: $(date) ===" >> "$LOGFILE"
+```
+# Secrets used to operate the backup
+/etc/restic/password
 
-BACKUP_OUTPUT=$(restic backup \
-  /home/titan/adguardhome \
-  /home/titan/audiobookshelf \
-  /home/titan/bazarr/config \
-  /home/titan/beszel \
-  /home/titan/compose-backup \
-  /home/titan/dockhand \
-  /home/titan/glance \
-  /home/titan/jellyfin/config \
-  /home/titan/lidarr/config \
-  /home/titan/navidrome/data \
-  /home/titan/nginx \
-  /home/titan/prowlarr/config \
-  /home/titan/qbittorrent/config \
-  /home/titan/radarr/config \
-  /home/titan/searxng \
-  /home/titan/seerr/config \
-  /home/titan/sonarr/config \
-  /home/titan/termix \
-  /home/titan/vaultwarden \
-  /home/titan/zerobyte 2>&1)
+# Steam: re-downloadable game files and caches (prefixes and saves ARE backed up)
+/home/titan/.local/share/Steam/steamapps/common
+/home/titan/.local/share/Steam/steamapps/downloading
+/home/titan/.local/share/Steam/steamapps/shadercache
+/home/titan/.local/share/Steam/steamapps/temp
+/home/titan/.local/share/Steam/steamapps/workshop
+/home/titan/.local/share/Steam/compatibilitytools.d
 
-BACKUP_STATUS=$?
-echo "$BACKUP_OUTPUT" >> "$LOGFILE"
+# Rebuildable caches
+/home/titan/.cache
+/home/titan/.npm/_cacache
+/home/titan/.vscode-server
 
-restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune >> "$LOGFILE" 2>&1
-
-if [ $BACKUP_STATUS -eq 0 ]; then
-  echo "=== Backup completed successfully: $(date) ===" >> "$LOGFILE"
-  curl -fsS -m 10 --retry 5 -o /dev/null "$HC_URL"
-else
-  echo "=== Backup FAILED: $(date) ===" >> "$LOGFILE"
-  curl -fsS -m 10 --retry 5 -o /dev/null "$HC_URL/fail"
-fi
+# Re-downloadable media, models and downloads
+/home/titan/media/movies
+/home/titan/media/tv
+/home/titan/media/downloads
+/home/titan/downloads
+/home/titan/models
 ```
 
+Docker named volumes are not under the home directory and are not backed
+up. Services whose data lives in named volumes (Nextcloud AIO's database,
+for example) are set up fresh on a rebuild; only their files come back.
+
+## Example backup script
+An example for `/etc/restic/backup.sh`, not a copy of the script in use.
+Adapt the paths, UUID and hostname. The important parts are the guards
+before anything runs, and the failure ping:
+
 ```bash
-sudo chmod +x /etc/restic/backup.sh
+#!/usr/bin/env bash
+set -uo pipefail
+
+repo=/media/backup/restic-repo
+password=/etc/restic/password
+excludes=/etc/restic/excludes
+healthcheck=/etc/restic/healthcheck.url
+backup_uuid=<uuid-of-the-backup-filesystem>
+log=/var/log/restic-backup.log
+export HOME=/root RESTIC_REPOSITORY=$repo RESTIC_PASSWORD_FILE=$password
+
+hc_url=$(<"$healthcheck")
+ping() { curl -fsS -m 10 --retry 5 -o /dev/null "$hc_url${1:-}" || true; }
+fail() { echo "$(date -Is) ERROR: $*" >> "$log"; ping /fail; exit 1; }
+
+mountpoint -q /media/backup || fail "backup drive not mounted"
+[[ "$(findmnt -nr -o UUID -T /media/backup)" == "$backup_uuid" ]] \
+  || fail "unexpected filesystem at /media/backup"
+
+dry=(); [[ "${1:-}" == "--dry-run" ]] && dry=(--dry-run)
+echo "$(date -Is) Starting restic backup ${dry[*]}" >> "$log"
+restic backup "${dry[@]}" /home/titan /etc \
+  --exclude-file="$excludes" --host <hostname> --tag daily >> "$log" 2>&1 \
+  || fail "restic backup exit $?"
+
+echo "$(date -Is) Backup completed." >> "$log"
+if [[ ${#dry[@]} -eq 0 ]]; then ping; fi
 ```
 
-## Script rules learned the hard way
-- Never put a `#` comment line inside the backslash-continued path list.
-  The trailing backslash on the previous line swallows the comment, and
-  bash then tries to execute the next path as a command, producing a
-  confusing `Is a directory` error. Delete lines instead of commenting
-  them out.
-- `--exclude-xattr` is not a valid restic flag.
-- Only `/config` subpaths are covered for the *arr apps, Jellyfin,
-  qBittorrent and Seerr, so their compose files are not in the snapshot.
-  That is what the `compose-backup` folder in the list is for.
-- Media files, movies, TV and torrent downloads, are deliberately
-  excluded. They are re-downloadable and would inflate the repository for
-  no real recovery benefit.
+The two guards matter: if the drive isn't mounted, `/media/backup` is an
+empty folder on the root filesystem, and a backup there would silently
+fill root.
 
 ## systemd service and timer
 `/etc/systemd/system/restic-backup.service`
 
 ```ini
 [Unit]
-Description=Restic Backup
+Description=Back up the server with restic
+RequiresMountsFor=/media/backup
 
 [Service]
 Type=oneshot
 Environment=HOME=/root
-ExecStart=/etc/restic/backup.sh
+ExecStart=/usr/bin/bash /etc/restic/backup.sh
 ```
 
 `Environment=HOME=/root` is mandatory. Without it restic fails with
-`unable to open cache: unable to locate cache directory: neither
-$XDG_CACHE_HOME nor $HOME are defined`.
+`unable to open cache: unable to locate cache directory`.
 
 `/etc/systemd/system/restic-backup.timer`
 
 ```ini
 [Unit]
-Description=Daily Restic Backup
+Description=Daily restic backup
 
 [Timer]
 OnCalendar=*-*-* 03:00:00
+RandomizedDelaySec=10min
 Persistent=true
 
 [Install]
@@ -136,42 +178,147 @@ WantedBy=timers.target
 
 ```bash
 sudo systemctl daemon-reload
+sudo /etc/restic/backup.sh --dry-run
 sudo systemctl enable --now restic-backup.timer
+systemctl list-timers restic-backup.timer --no-pager
 ```
 
 `Persistent=true` means a run missed while the machine was off fires on
 the next boot rather than being skipped silently.
 
+To start a run by hand without tying up the terminal (a oneshot `start`
+otherwise waits for the whole backup):
+
+```bash
+sudo systemctl start --no-block restic-backup.service
+sudo tail -f /var/log/restic-backup.log
+```
+
+## After a restore, the first backup is slow
+Every restored file has a new inode, so restic reports `0 unmodified` and
+re-reads everything: about 40 minutes for 640 GiB here. It writes almost
+nothing new, because the data deduplicates against the snapshot you
+restored from. The next run takes seconds again.
+
 ## Verification
 ```bash
-systemctl list-timers | grep restic
-sudo systemctl start restic-backup.service
-tail -f /var/log/restic-backup.log
-
-sudo restic -r /media/backup1/restic-repo --password-file /etc/restic/password snapshots
-sudo restic -r /media/backup1/restic-repo --password-file /etc/restic/password stats
-sudo restic -r /media/backup1/restic-repo --password-file /etc/restic/password check
+systemctl list-timers restic-backup.timer --no-pager
+sudo tail -n 15 /var/log/restic-backup.log
+sudo restic -r /media/backup/restic-repo -p /etc/restic/password snapshots --compact --latest 3
+sudo restic -r /media/backup/restic-repo -p /etc/restic/password check
 ```
 
-The `snapshots` output includes a Paths column, which is how you confirm
-that a newly added folder is actually being captured.
+`--latest 3` shows the newest three per host and path set, so snapshots
+from older hostnames still appear.
 
-## Restore
+## Restore into a staging folder
+Restore into a separate folder, then move what you need into place. That
+keeps the new system's own files (fresh shell config, new SSH keys) from
+being overwritten, and leaves the old `/etc` available as a reference.
+
 ```bash
-# whole snapshot back to original absolute paths
-sudo restic -r /media/backup1/restic-repo restore <ID> --target /
-
-# a single folder
-sudo restic -r /media/backup1/restic-repo restore <ID> --target / \
-  --include "/home/titan/navidrome/data"
-
-# then fix ownership
-sudo chown -R $USER:$USER /home/titan
+tmux new -s restore
+sudo restic -r /media/backup/restic-repo -p /etc/restic/password snapshots --compact
+sudo restic -r /media/backup/restic-repo -p /etc/restic/password restore <ID> \
+  --target /home/titan/staging --exclude-xattr security.selinux
 ```
 
-Using `--target /` restores each folder to its real absolute path. Using
-a different target nests the full path underneath it, for example
-`/home/titan/home/titan/...`, which then has to be moved by hand.
+- `--exclude-xattr` exists on `restore` in current restic (0.17 and
+  later). `security.selinux` skips Fedora's SELinux labels when restoring
+  a Fedora snapshot onto Debian.
+- A Wine attribute (`user.wine.sd`) on one Steam prefix folder may be too
+  big for ext4 and fail with "no space left on device". Harmless.
+- If the drive is mounted read-only, add `--no-lock`.
+
+Then move the visible folders in (`-n` never overwrites), and only the
+hidden folders you actually want:
+
+```bash
+sudo bash -c 'mv -n -- /home/titan/staging/home/titan/[!.]*/ /home/titan/'
+sudo bash -c 'cd /home/titan/staging/home/titan && mv -n -- .config .local /home/titan/'
+```
+
+`mv -n` skips a folder that already exists instead of merging it, so check
+`ls -A ~` first. Restic restores each file's original owner; never
+`chown -R` the whole home afterwards. Check read-only instead:
+
+```bash
+sudo find /home/titan -path /home/titan/staging -prune -o \
+  \( ! -user titan -o ! -group titan \) -printf '%u:%g %P\n' |
+  awk -F'[ /]' '{print $1, $2}' | sort | uniq -c | sort -rn
+```
+
+Container-owned folders show up there, and that's expected (see
+[lessons.md](lessons.md)).
+
+Delete the staging folder before the first real backup, or its leftovers
+land in the next snapshot. Everything in it is still in the snapshot you
+restored from.
+
+## Retention
+Currently none, by choice: every snapshot is kept, and nightly runs only
+add what changed. Revisit when the drive passes about 80%. When you do,
+mind two traps:
+
+- `forget` groups by host **and** paths. Snapshots taken with a different
+  path list, or under an older hostname, form their own groups and survive
+  a policy that looks like it covers them. `--group-by host` merges paths.
+- Protect snapshots you want to keep forever with a tag and
+  `--keep-tag keep`.
+
+```bash
+sudo restic -r /media/backup/restic-repo -p /etc/restic/password forget \
+  --host <hostname> --group-by host \
+  --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --keep-tag keep \
+  --dry-run
+```
+
+Drop `--dry-run` and add `--prune` only after reading what it would
+delete.
+
+## System snapshots with Timeshift
+Restic covers the home directory and `/etc`; Timeshift covers the rest of
+the system, so a broken update can be rolled back. It uses rsync mode on
+the same backup drive and excludes everything restic already has.
+
+```bash
+systemctl is-active cron || sudo apt install -y cron
+sudo apt install -y timeshift
+```
+
+`/etc/timeshift/timeshift.json` (the relevant keys):
+
+```json
+{
+  "backup_device_uuid" : "<uuid-of-the-backup-filesystem>",
+  "do_first_run" : "false",
+  "btrfs_mode" : "false",
+  "schedule_monthly" : "true",
+  "schedule_weekly" : "true",
+  "schedule_daily" : "true",
+  "schedule_hourly" : "false",
+  "schedule_boot" : "false",
+  "count_monthly" : "3",
+  "count_weekly" : "4",
+  "count_daily" : "7",
+  "exclude" : [
+    "/home/titan/**",
+    "/root/**",
+    "/var/lib/docker/**",
+    "/var/lib/containerd/**"
+  ]
+}
+```
+
+```bash
+sudo timeshift --create --comments "Baseline after rebuild"
+sudo timeshift --list
+```
+
+The first `--create` installs `/etc/cron.d/timeshift-hourly`, which runs
+the daily, weekly and monthly checks. A baseline takes about 30 seconds
+and 5 GB. When rebuilding, delete any `timeshift` folder an older install
+left on the drive first.
 
 ## Reading the backup drive from macOS
 macOS cannot read ext4. Skip macFUSE, which needs Recovery Mode and
@@ -190,14 +337,3 @@ sudo restic -r /Volumes/diskN/restic-repo restore <ID> \
   --target ~/restic-restored --include "/path/inside/backup"
 sudo chown -R $(whoami) ~/restic-restored
 ```
-
-## Retention
-| Flag | Effect |
-|---|---|
-| `--keep-daily 7` | Last 7 daily snapshots |
-| `--keep-weekly 4` | 4 weekly snapshots beyond those |
-| `--keep-monthly 6` | 6 monthly snapshots beyond those |
-| `--prune` | Actually reclaims the disk space |
-
-That gives roughly six months of recovery points. Deduplication keeps the
-total size close to flat.

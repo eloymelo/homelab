@@ -9,7 +9,7 @@ services:
       - WEBUI_PORT=8091
     volumes:
       - /home/titan/qbittorrent/config:/config
-      - /home/titan/qbittorrent/downloads:/downloads
+      - /home/titan/media:/data
     ports:
       - 8091:8091
       - 6881:6881

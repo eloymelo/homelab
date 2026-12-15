@@ -13,6 +13,6 @@ services:
     volumes:
       - /home/titan/jellyfin/config:/config
       - /home/titan/jellyfin/cache:/cache
-      - /home/titan/jellyfin/movies:/movies
-      - /home/titan/jellyfin/tv-shows:/tv-shows
+      - /home/titan/media/movies:/movies
+      - /home/titan/media/tv:/tv-shows
     restart: unless-stopped

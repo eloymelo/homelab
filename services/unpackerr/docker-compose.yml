@@ -1,22 +1,16 @@
 services:
   unpackerr:
-    image: ghcr.io/unpackerr/unpackerr:latest
+    image: golift/unpackerr:latest
     container_name: unpackerr
+    restart: unless-stopped
     user: 1000:1000
+    volumes:
+      - /home/titan/media:/data
     environment:
       - TZ=America/Fortaleza   # Set your timezone here
-      - UN_LOG_FILE=/config/unpackerr.log
-      # Radarr
       - UN_RADARR_0_URL=http://${SERVER_IP}:7878
       - UN_RADARR_0_API_KEY=${RADARR_API_KEY}
-      - UN_RADARR_0_PATHS_0=/downloads
-      # Sonarr
+      - UN_RADARR_0_PATHS_0=/data/downloads
       - UN_SONARR_0_URL=http://${SERVER_IP}:8989
       - UN_SONARR_0_API_KEY=${SONARR_API_KEY}
-      - UN_SONARR_0_PATHS_0=/downloads
-    volumes:
-      - /home/titan/unpackerr/config:/config
-      # Must be the same folder, at the same container path, that Radarr
-      # and Sonarr see their downloads under.
-      - /home/titan/qbittorrent/downloads:/downloads
-    restart: unless-stopped
+      - UN_SONARR_0_PATHS_0=/data/downloads

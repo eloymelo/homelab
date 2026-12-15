@@ -38,9 +38,13 @@ before starting the container, or Jellyfin crash-loops with
 `Access to the path '/cache/.jellyfin-cache' is denied`:
 
 ```bash
-mkdir -p ~/jellyfin/{cache,movies,tv-shows}
-sudo chown -R $USER:$USER ~/jellyfin
+mkdir -p ~/jellyfin/cache ~/media/{movies,tv}
+mkdir -p ~/media/downloads/{radarr,tv-sonarr,lidarr}
+sudo chown -R $USER:$USER ~/jellyfin ~/media
 ```
+
+The libraries live in `~/media` (see [radarr](../radarr/README.md)) and are
+excluded from the backup, since they can be downloaded again.
 
 ## Folder naming
 Jellyfin matches metadata from the folder name, not the file name:

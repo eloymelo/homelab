@@ -30,13 +30,16 @@ docker logs qbittorrent | grep -i password
 Radarr, Sonarr and Lidarr each tag their downloads with a category
 (`radarr`, `tv-sonarr`, `lidarr` by default). Under Options, Downloads,
 set **Default Torrent Management Mode** to **Automatic**, so each
-category saves into its own subfolder of `/downloads`. Create those
-folders after a fresh setup, or the apps report the download path as
-missing:
+category saves into its own subfolder of `/data/downloads` (set the
+default save path to `/data/downloads`). Create those folders after a
+fresh setup, or the apps report the download path as missing:
 
 ```bash
-mkdir -p ~/qbittorrent/downloads/{radarr,tv-sonarr,lidarr}
+mkdir -p ~/media/downloads/{radarr,tv-sonarr,lidarr}
 ```
+
+The whole `~/media` folder is mounted at `/data`, the same as in Radarr
+and Sonarr, see [radarr](../radarr/README.md).
 
 Releases packed as RAR archives need [Unpackerr](../unpackerr/) before
 they can be imported.

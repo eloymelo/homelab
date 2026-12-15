@@ -9,7 +9,7 @@ services:
     volumes:
       - /home/titan/lidarr/config:/config
       - /home/titan/navidrome/music:/music
-      - /home/titan/qbittorrent/downloads:/downloads
+      - /home/titan/media/downloads:/data/downloads
     ports:
       - 8686:8686
     restart: unless-stopped

@@ -8,8 +8,7 @@ services:
       - TZ=America/Fortaleza   # Set your timezone here
     volumes:
       - /home/titan/bazarr/config:/config
-      - /home/titan/jellyfin/movies:/movies
-      - /home/titan/jellyfin/tv-shows:/tv
+      - /home/titan/media:/data
     ports:
       - 6767:6767
     restart: unless-stopped

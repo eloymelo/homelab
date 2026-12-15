@@ -22,7 +22,7 @@ Every problem actually hit on this setup, with its cause.
 ## Media stack
 | Symptom | Cause and fix |
 |---|---|
-| Jellyfin crash loop, `Access to the path '/cache/.jellyfin-cache' is denied` | The non-backed-up folders do not exist. `mkdir -p ~/jellyfin/{cache,movies,tv-shows}` then fix ownership |
+| Jellyfin crash loop, `Access to the path '/cache/.jellyfin-cache' is denied` | The non-backed-up folders do not exist. `mkdir -p ~/jellyfin/cache ~/media/{movies,tv}` then fix ownership |
 | Jellyfin shows titles with unreadable names | Files were moved in by hand. Rename folders to `Title (Year)`, or re-import through Radarr |
 | Playback hangs with no error | Almost always a transcode failure. Get the real reason with `docker logs jellyfin --tail 300 \| grep -B2 -A2 "FFmpeg exited"`. The exit code line alone is not the reason, the failing ffmpeg command is logged just above it |
 | `Cannot load libcuda.so.1` in Jellyfin | GPU passthrough missing from the compose file |

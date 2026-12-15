@@ -9,7 +9,6 @@ is done; the archive stays for seeding.
 
 ## Setup
 ```bash
-mkdir -p ~/unpackerr/config
 cp .env.example .env
 nano .env
 docker compose up -d
@@ -23,8 +22,8 @@ The log should list both apps as connected, then report queue checks
 every couple of minutes.
 
 ## Paths
-The downloads folder must be mounted at the same container path the *arr
-apps use (`/downloads` here). Unpackerr reports paths back to them as it
+`~/media` is mounted at `/data`, the same container path the *arr apps
+use, and Unpackerr watches `/data/downloads`. Unpackerr reports paths back to them as it
 sees them; a mismatch means the import never finds the files.
 
 ## Notes

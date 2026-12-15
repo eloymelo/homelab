@@ -8,8 +8,7 @@ services:
       - TZ=America/Fortaleza   # Set your timezone here
     volumes:
       - /home/titan/sonarr/config:/config
-      - /home/titan/jellyfin/tv-shows:/tv
-      - /home/titan/qbittorrent/downloads:/downloads
+      - /home/titan/media:/data
     ports:
       - 8989:8989
     restart: unless-stopped

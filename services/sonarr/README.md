@@ -13,7 +13,6 @@ docker compose up -d
 ```
 
 ## Notes
-- `/downloads` must map to the same host path here as in qBittorrent,
-  Radarr and Lidarr.
-- Root folder under Settings, then Media Management, should be `/tv`.
+- Same `/data` layout as Radarr, see [radarr](../radarr/README.md).
+- Root folder under Settings, then Media Management, should be `/data/tv`.
 - Add indexers through Prowlarr, not directly in Sonarr.

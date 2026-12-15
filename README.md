@@ -1,8 +1,8 @@
 # Homelab
 
-Personal homelab running self-hosted services on a Linux server.
-Built and maintained as a hands-on infrastructure learning environment
-and portfolio.
+Personal homelab running self-hosted services on a Linux server, now
+Debian 13 (moved from Fedora in December 2026). Built and maintained as a
+hands-on infrastructure learning environment and portfolio.
 
 Around 25 containerised services behind a single reverse proxy with
 wildcard TLS, network-wide DNS filtering, private remote access over a
@@ -15,7 +15,6 @@ mesh VPN, and automated nightly backups with failure alerting.
 |---------|---------|------|
 | [AdGuard Home](services/adguard/) | Network-wide DNS filtering | 3001 |
 | [Nginx Proxy Manager](services/npm/) | Reverse proxy and wildcard TLS | 443, 81 |
-| [Portainer](services/portainer/) | Container management UI | 9443 |
 | [Dockhand](services/dockhand/) | Lightweight container dashboard | 3002 |
 | [Glance](services/glance/) | Homepage dashboard | 8095 |
 | [Beszel](services/beszel/) | Monitoring hub | 8090 |
@@ -32,11 +31,13 @@ mesh VPN, and automated nightly backups with failure alerting.
 | [Lidarr](services/lidarr/) | Music collection manager | 8686 |
 | [Bazarr](services/bazarr/) | Subtitle manager | 6767 |
 | [qBittorrent](services/qbittorrent/) | Download client | 8091 |
+| [Unpackerr](services/unpackerr/) | Extracts RAR releases for Radarr and Sonarr | none |
 | [Seerr](services/seerr/) | Media request portal | 5055 |
 | [Byparr](services/byparr/) | Anti-bot solver for indexers | 8191 |
 | [FlareSolverr](services/flaresolverr/) | Anti-bot solver, fallback | 8192 |
 | [Navidrome](services/navidrome/) | Music streaming | 4533 |
 | [Audiobookshelf](services/audiobookshelf/) | Audiobooks and podcasts | 13378 |
+| [Immich](services/immich/) | Photo and video library | 2283 |
 
 ### Storage, productivity and reference
 | Service | Purpose | Port |
@@ -52,24 +53,26 @@ mesh VPN, and automated nightly backups with failure alerting.
 |---------|---------|------|
 | [SearXNG](services/searxng/) | Private metasearch engine | 8888 |
 
-Ollama and Open WebUI run alongside this stack rather than as part of it,
-Ollama natively for GPU access and Open WebUI as a standalone container.
-See [docs/local-ai-stack.md](docs/local-ai-stack.md).
+Local models run through llama-swap (llama.cpp, port 9292) with
+LibreChat (port 3080) as the chat front end, both in Docker with GPU
+access. See [docs/local-ai-stack.md](docs/local-ai-stack.md), which also
+keeps the earlier Ollama and Open WebUI setup.
 
 ## Guides
 | Guide | Description |
 |-------|-------------|
 | [Rebuild checklist](docs/rebuild-checklist.md) | Order of operations after a fresh OS install |
-| [OS base setup](docs/os-base-setup.md) | Fedora and Debian first-boot differences |
-| [Docker install](docs/docker-install.md) | Docker Engine and Compose |
+| [OS base setup](docs/os-base-setup.md) | Debian 13 first boot: time sync, storage pool, zram, DNS fallback, CPU limits |
+| [Docker install](docs/docker-install.md) | Docker Engine, NVIDIA driver and Container Toolkit, starting every stack |
 | [Port map](docs/port-map.md) | Every host port in use |
-| [Restic backups](docs/restic-backups.md) | Backup script, timer, retention and restore |
+| [Restic backups](docs/restic-backups.md) | Whole-home backups, guards, restore to staging, Timeshift |
+| [Disk health alerts](docs/disk-health-alerts.md) | smartd with push notifications through ntfy |
 | [Cloudflare Tunnel](docs/cloudflare-tunnel.md) | Exposing services without opening router ports |
 | [Tailscale](docs/tailscale.md) | Exit node and subnet routing, with a debug ladder |
 | [Samba](docs/samba.md) | Browsing the server from macOS Finder |
-| [SELinux notes](docs/selinux-notes.md) | Relabeling after restores on Fedora |
-| [Local AI stack](docs/local-ai-stack.md) | Ollama, Open WebUI and SearXNG |
-| [Game streaming](docs/game-streaming.md) | Headless Steam streaming, and what failed first |
+| [SELinux notes](docs/selinux-notes.md) | Relabeling after restores, Fedora only |
+| [Local AI stack](docs/local-ai-stack.md) | llama-swap and LibreChat; previously Ollama and Open WebUI |
+| [Game streaming](docs/game-streaming.md) | Headless Steam streaming with Moonshine, and what failed first |
 | [SSHFS on Windows](docs/sshfs-windows.md) | Mounting remote folders on Windows |
 | [Troubleshooting](docs/troubleshooting.md) | Every real problem hit, and its cause |
 | [Lessons](docs/lessons.md) | Cross-cutting takeaways |
@@ -96,6 +99,7 @@ Docker services on the LAN
             │
             ▼
     restic → external drive, nightly, with Healthchecks.io alerting
+    smartd → ntfy push on disk health problems
 ```
 
 ## Conventions
@@ -111,8 +115,8 @@ Docker services on the LAN
   README.
 
 ## Prerequisites
-- A Linux server. This stack is built on Fedora Server, with Debian
-  differences noted throughout the docs.
+- A Linux server. This stack runs on Debian 13; Fedora notes from the
+  earlier setup are kept in the docs.
 - Docker and Docker Compose.
 - An NVIDIA GPU with the Container Toolkit, only for Jellyfin
   transcoding and the local AI stack.
@@ -131,3 +135,7 @@ Where a `.env.example` exists, copy it first:
 ```bash
 cp .env.example .env
 ```
+
+## Related
+- [pes2021-sider-headless](https://github.com/eloymelo/pes2021-sider-headless):
+  running PES 2021 mods, Sider and ReShade on this headless server.

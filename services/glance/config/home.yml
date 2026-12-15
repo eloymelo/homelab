@@ -1,0 +1,180 @@
+- name: Home
+  head-widgets:
+    - type: search
+      search-engine: https://searxng.your-domain.com/search?q={QUERY}
+      new-tab: false
+      placeholder: Search the web or your services… (!yt, !r, !ac)
+      bangs:
+        - title: YouTube
+          shortcut: "!yt"
+          url: https://www.youtube.com/results?search_query={QUERY}
+        - title: Redlib
+          shortcut: "!r"
+          url: https://redlib.your-domain.com/search?q={QUERY}
+        - title: YouTube Music
+          shortcut: "!ym"
+          url: https://music.youtube.com/search?q={QUERY}
+        - title: GitHub
+          shortcut: "!gh"
+          url: https://github.com/search?q={QUERY}
+
+  columns:
+    - size: small
+      widgets:
+        - type: calendar
+          first-day-of-week: monday
+
+        - type: rss
+          title: Tech RSS
+          limit: 15
+          collapse-after: 5
+          cache: 12h
+          feeds:
+            - url: https://selfh.st/rss/
+              title: selfh.st
+              limit: 4
+            - url: https://ciechanow.ski/atom.xml
+            - url: https://www.joshwcomeau.com/rss.xml
+              title: Josh Comeau
+            - url: https://samwho.dev/rss.xml
+            - url: https://ishadeed.com/feed.xml
+              title: Ahmad Shadeed
+
+    - size: full
+      widgets:
+        - type: monitor
+          cache: 5m
+          title: Services
+          style: compact
+          sites:
+            - title: AdGuard Home
+              url: http://your-server-ip:3001/
+              icon: di:adguard-home
+            - title: Vaultwarden
+              url: http://your-server-ip:8001/
+              icon: di:vaultwarden
+            - title: NPM
+              url: http://your-server-ip:81/
+              icon: di:nginx-proxy-manager
+            - title: Beszel
+              url: http://your-server-ip:8090/
+              icon: di:beszel
+            - title: Scrutiny
+              url: http://your-server-ip:8080/
+              icon: di:scrutiny
+              alt-status-codes: [302]
+            - title: Dockhand
+              url: http://your-server-ip:3002/
+              icon: di:dockhand.png
+            - title: Cockpit
+              url: http://your-server-ip:9090/
+              check-url: https://your-server-ip:9090/
+              allow-insecure: true
+              icon: di:cockpit
+              alt-status-codes: [301]
+            - title: Syncthing
+              url: http://your-server-ip:8384/
+              icon: di:syncthing
+            - title: Termix
+              url: http://your-server-ip:8081/
+              icon: di:termix
+            - title: qBittorrent
+              url: http://your-server-ip:8091/
+              icon: di:qbittorrent
+            - title: Open WebUI
+              url: http://your-server-ip:3003/
+              icon: di:open-webui
+            - title: SearXNG
+              url: http://your-server-ip:8888/
+              icon: di:searxng
+            - title: Redlib
+              url: http://your-server-ip:8082/
+              icon: di:redlib
+            - title: Navidrome
+              url: http://your-server-ip:4533/
+              icon: di:navidrome
+              alt-status-codes: [302]
+            - title: Audiobookshelf
+              url: http://your-server-ip:13378/ping
+              icon: di:audiobookshelf
+            - title: Stirling-PDF
+              url: http://your-server-ip:8085/
+              icon: di:stirling-pdf
+            - title: Wallos
+              url: http://your-server-ip:8282/
+              check-url: http://your-server-ip:8282/health.php
+              icon: di:wallos.png
+            - title: Actual
+              url: http://your-server-ip:5006/
+              icon: di:actual-budget
+            - title: Cloudflared
+              url: https://www.cloudflare.com/cdn-cgi/trace
+              check-url: https://www.cloudflare.com/cdn-cgi/trace
+              icon: di:cloudflare
+
+        - type: group
+          widgets:
+            - type: docker-containers
+              title: Containers
+            - type: server-stats
+              name: Server
+              cpu-temp-sensor: k10temp-pci-00c3
+              hide-swap: true
+              mountpoints:
+                "/":
+                  name: Root
+                "/media/backup":
+                  name: Backup
+                "/boot/efi":
+                  hide: true
+
+    - size: small
+      widgets:
+        - type: weather
+          location: Fortaleza, Brazil
+          units: metric
+          hour-format: 24h
+
+        - type: releases
+          cache: 1d
+          title: Releases
+          repositories:
+            - glanceapp/glance
+            - Stirling-Tools/Stirling-PDF
+            - analogj/scrutiny
+            - ellite/Wallos
+            - actualbudget/actual
+            - Termix-SSH/Termix
+
+        - type: bookmarks
+          title: Shortcuts
+          groups:
+            - title: Infra
+              links:
+                - title: Cockpit
+                  url: https://your-server-ip:9090/
+                  icon: di:cockpit
+                  same-tab: true
+                - title: NPM
+                  url: http://your-server-ip:81/
+                  icon: di:nginx-proxy-manager
+                  same-tab: true
+                - title: Dockhand
+                  url: http://your-server-ip:3002/
+                  icon: di:dockhand.png
+                  same-tab: true
+                - title: Beszel
+                  url: http://your-server-ip:8090/
+                  icon: di:beszel
+                  same-tab: true
+            - title: AI
+              color: 280 50 60
+              links:
+                - title: Open WebUI
+                  url: http://your-server-ip:3003/
+                  icon: di:open-webui
+                  same-tab: true
+                - title: llama-swap
+                  url: http://your-server-ip:8086/
+                  icon: di:ollama
+                  same-tab: true

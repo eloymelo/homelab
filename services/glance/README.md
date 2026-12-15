@@ -21,6 +21,10 @@ start if that file is missing, even when it has nothing in it.
 ## Notes
 - The read-only Docker socket mount is what powers the
   `docker-containers` widget. Remove it if you do not use that widget.
-- Configuration lives in `config/glance.yml` and `config/home.yml`. A
-  real dashboard config lists internal hostnames and service URLs, so
-  consider committing a sanitized example rather than your live config.
+- `config/glance.yml` and `config/home.yml` are a sanitized example: a
+  service monitor, container list, server stats, feeds, weather and
+  bookmarks. The live dashboard has more pages (media and finance) that
+  aren't included.
+- `server-stats` reads CPU temperature from a named sensor
+  (`k10temp-pci-00c3` on a Ryzen). Find yours with `sensors`, or remove
+  the line.

@@ -52,3 +52,29 @@ Cross-cutting things worth reading before debugging anything.
 14. Some problems are upstream and not yours. Metadata server outages,
     indexers refusing to sync, anti-bot bypasses getting broken. Timebox
     them and move on.
+
+15. Back up whole directories with an exclude list, not a list of what to
+    include. New services are then covered without anyone remembering to
+    add them. Exclude only what can be downloaded again.
+
+16. Restore into a staging folder, then move things into place. The new
+    system's own files survive, and the old `/etc` stays around as a
+    reference while you rebuild.
+
+17. A backup script must refuse to run when its target isn't there. An
+    unmounted mountpoint is just an empty folder on the root disk.
+
+18. Never paste a secret into a command. Read it with `read -rs`, or open
+    the file in an editor. A token on the command line lives on in the
+    shell history.
+
+19. A minimal install is minimal. Check what you took for granted: time
+    sync, kernel headers for out-of-tree drivers, a fallback resolver.
+
+20. A component that loads into everything can break everything. When
+    unrelated games fail with different messages, look at what they
+    share, here a Vulkan layer, before fixing each game.
+
+21. Test a hypothesis before acting on it. Comparing the layer's API
+    version against the loader's ruled out the obvious explanation in a
+    minute.

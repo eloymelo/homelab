@@ -7,7 +7,7 @@ one entry point.
 ## Ports
 | Port | Protocol | Purpose |
 |------|----------|---------|
-| 8080 | TCP | Mastercontainer admin UI, HTTPS with a self-signed certificate |
+| 8083 | TCP | Mastercontainer admin UI, HTTPS with a self-signed certificate |
 | 11000 | TCP | Apache, the port the reverse proxy forwards to |
 
 `APACHE_IP_BINDING=0.0.0.0` is what makes port 11000 reachable from the
@@ -18,11 +18,11 @@ rejects.
 ## Usage
 ```bash
 docker compose up -d
-sudo firewall-cmd --permanent --add-port=8080/tcp   # Fedora
+sudo firewall-cmd --permanent --add-port=8083/tcp   # Fedora
 sudo firewall-cmd --reload
 ```
 
-Then open the mastercontainer UI on 8080 and accept the self-signed
+Then open the mastercontainer UI on 8083 and accept the self-signed
 certificate.
 
 ## Ownership

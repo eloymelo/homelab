@@ -10,5 +10,6 @@ services:
       - /home/titan/audiobookshelf/metadata:/metadata
       - /home/titan/audiobookshelf/audiobooks:/audiobooks
       - /home/titan/audiobookshelf/podcasts:/podcasts
+      - /home/titan/audiobookshelf/books:/books
     environment:
       - TZ=America/Fortaleza   # Set your timezone here

@@ -5,6 +5,9 @@ services:
     restart: unless-stopped
     ports:
       - "8888:8080"
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     volumes:
       - ./config/:/etc/searxng
       - ./data/:/var/cache/searxng

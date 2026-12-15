@@ -1,22 +1,17 @@
-###################################################
-# NOTE: this is the DEVELOPMENT compose file from the
-# Actual Budget source repo. It builds from a local
-# Dockerfile and bind-mounts the source tree, so it
-# only works from inside a checkout of that repo.
-#
-# For a normal self-hosted deployment, use the
-# published server image instead. See README.md.
-###################################################
-
 services:
-  actual-development:
-    build: .
-    image: actual-development
+  actual:
+    image: docker.io/actualbudget/actual-server:latest
     container_name: actual
-    environment:
-      - HTTPS
     ports:
-      - '3004:3001'
+      - '5006:5006'
+    environment:
+      - TZ=America/Fortaleza
     volumes:
-      - '.:/app'
-    restart: 'no'
+      - ./actual-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'node scripts/health-check.js']
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped

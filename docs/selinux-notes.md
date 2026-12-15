@@ -1,5 +1,10 @@
 # SELinux Notes, Fedora Only
 
+The server ran Fedora until December 2026 and now runs Debian, which has
+no SELinux. These notes apply only to a Fedora install. Restoring a
+Fedora snapshot onto Debian needs `--exclude-xattr security.selinux` on
+`restic restore`, see [restic-backups.md](restic-backups.md).
+
 restic does not preserve SELinux contexts, so after a restore you will
 see alerts along the lines of:
 

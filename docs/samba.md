@@ -4,7 +4,8 @@ Finder's built-in SFTP support is unreliable and fails with "The file
 couldn't be opened". Samba is the more dependable option.
 
 ```bash
-sudo dnf install samba samba-client -y     # or apt install on Debian
+sudo apt install -y samba                  # Fedora: sudo dnf install samba samba-client -y
+sudo cp /etc/samba/smb.conf /etc/samba/smb.conf.bak
 sudo nano /etc/samba/smb.conf
 ```
 
@@ -22,13 +23,30 @@ Append a share definition:
 
 ```bash
 sudo smbpasswd -a titan
-sudo systemctl enable --now smb
-sudo firewall-cmd --permanent --add-service=samba   # Fedora only
-sudo firewall-cmd --reload
+sudo systemctl restart smbd                         # Debian
+# Fedora: sudo systemctl enable --now smb
+#         sudo firewall-cmd --permanent --add-service=samba && sudo firewall-cmd --reload
 ```
 
 The Samba password is separate from the system login password, which is
 what `smbpasswd` sets up.
+
+## One share, not two
+Debian's default `smb.conf` has a `[homes]` section. It's hidden from
+other users (`browseable = no`), but Samba still shows it to its owner, so
+Finder lists your home twice: once as your username, once as your own
+share. Remove the block:
+
+```bash
+sudo sed -i '/^\[homes\]/,/^\[/{/^\[homes\]/d;/^\[/!d}' /etc/samba/smb.conf
+testparm -s 2>/dev/null | grep '^\['
+sudo systemctl restart smbd
+```
+
+`testparm` should list `[global]`, `[printers]`, `[print$]` and your share
+only. Finder also lists a server twice if you're connected by IP while it
+also discovers it by name; eject the IP entry and connect with
+`smb://<hostname>/<share>`.
 
 ## Fedora and SELinux: shares appear but subfolders look empty
 This needs a relabel that is distinct from the general `restorecon` on

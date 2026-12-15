@@ -9,10 +9,22 @@ the server's LAN addresses reachable from other devices on the tailnet.
 Reaching a service by LAN IP needs the second one, not just the first.
 
 ## Server
+Install with Tailscale's script, enable forwarding, then bring it up:
+
 ```bash
-tailscale up --advertise-exit-node \
-  --advertise-routes=<your-lan-subnet>/24
+curl -fsSL https://tailscale.com/install.sh | sh
+printf 'net.ipv4.ip_forward = 1\nnet.ipv6.conf.all.forwarding = 1\n' | \
+  sudo tee /etc/sysctl.d/99-tailscale.conf
+sudo sysctl -p /etc/sysctl.d/99-tailscale.conf
+sudo tailscale up --advertise-exit-node \
+  --advertise-routes=<your-lan-subnet>/24 --accept-dns=false
+tailscale ip -4
 ```
+
+`--accept-dns=false` keeps Tailscale from rewriting the server's own
+`/etc/resolv.conf`; the server resolves through its local AdGuard. After a
+reinstall the node joins as a new machine: remove the old entry in the
+admin console first, or the new one gets a `-1` suffix.
 
 Then approve both separately in the admin console, the exit node and the
 advertised subnet route. Advertising alone does nothing until each is
@@ -22,11 +34,14 @@ approved.
 In the admin console under DNS:
 
 - Enable Override DNS servers, pointed at the resolver that knows about
-  your internal rewrites, which is the AdGuard host.
+  your internal rewrites, which is the AdGuard host's Tailscale IP.
+  Update it after a reinstall, since the IP changes.
 - Delete stale nameserver entries from previous installs. Old addresses
   left in that list cause silent resolution failures.
 
 ## Fedora firewalld
+Debian runs no firewall by default, so skip this section there.
+
 ```bash
 sudo firewall-cmd --permanent --add-masquerade
 sudo firewall-cmd --permanent --zone=trusted --add-interface=tailscale0

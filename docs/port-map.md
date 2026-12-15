@@ -8,6 +8,8 @@ sudo ss -tlnp | grep LISTEN
 docker ps --format "{{.Names}}\t{{.Ports}}"
 ```
 
+Ports on the host itself: 22 (SSH), 139 and 445 (Samba).
+
 | Port | Service |
 |------|---------|
 | 53 | AdGuard Home, DNS |
@@ -18,8 +20,9 @@ docker ps --format "{{.Names}}\t{{.Ports}}"
 | 3000 | AdGuard Home, first-run wizard only |
 | 3001 | AdGuard Home, web UI |
 | 3002 | Dockhand |
-| 3003 | Open WebUI |
+| 3003 | Open WebUI, previous AI stack |
 | 3004 | Actual Budget |
+| 3080 | LibreChat |
 | 4096 | Zerobyte |
 | 4533 | Navidrome |
 | 4822 | guacd, Termix dependency |
@@ -27,7 +30,6 @@ docker ps --format "{{.Names}}\t{{.Ports}}"
 | 6767 | Bazarr |
 | 6881 | qBittorrent, peer traffic, TCP and UDP |
 | 7878 | Radarr |
-| 8000, 9443 | Portainer |
 | 8001 | Vaultwarden |
 | 8080 | Nextcloud AIO mastercontainer |
 | 8081 | Termix |
@@ -41,13 +43,13 @@ docker ps --format "{{.Names}}\t{{.Ports}}"
 | 8686 | Lidarr |
 | 8888 | SearXNG |
 | 8989 | Sonarr |
-| 9090 | Cockpit, built into Fedora, not a container |
+| 9292 | llama-swap, OpenAI-compatible API |
 | 9696 | Prowlarr |
 | 11000 | Nextcloud Apache, the reverse proxy target |
-| 11434 | Ollama |
+| 11434 | Ollama, previous AI stack |
 | 13378 | Audiobookshelf |
 | 45876 | Beszel agent |
-| 47984 to 47990, 47998 to 48000, 48010 | Game streaming |
+| 47984 to 47990, 47998 to 48000, 48010 | Game streaming, Moonshine |
 
 ## Note on port 80
 Port 80 is currently unmapped on both AdGuard Home and Nginx Proxy

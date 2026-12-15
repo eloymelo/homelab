@@ -17,14 +17,31 @@ docker compose up -d
 ```
 
 ## First run
-The image generates a temporary password on first start. Read it from the
-logs and change it in the web UI immediately:
+Until a password is set, the image generates a new temporary one at
+every start, which is why a restored config without a password rejects
+the old one. Read it from the logs and change it in the web UI
+immediately:
 
 ```bash
 docker logs qbittorrent | grep -i password
 ```
 
-## Firewall
+## Categories and save paths
+Radarr, Sonarr and Lidarr each tag their downloads with a category
+(`radarr`, `tv-sonarr`, `lidarr` by default). Under Options, Downloads,
+set **Default Torrent Management Mode** to **Automatic**, so each
+category saves into its own subfolder of `/downloads`. Create those
+folders after a fresh setup, or the apps report the download path as
+missing:
+
+```bash
+mkdir -p ~/qbittorrent/downloads/{radarr,tv-sonarr,lidarr}
+```
+
+Releases packed as RAR archives need [Unpackerr](../unpackerr/) before
+they can be imported.
+
+## Firewall (Fedora)
 ```bash
 sudo firewall-cmd --permanent --add-port=6881/tcp
 sudo firewall-cmd --permanent --add-port=6881/udp

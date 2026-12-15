@@ -40,12 +40,16 @@ SECRET_KEY = re.compile(
     r"credential|creds|auth|jwt|cookie|session|signature|encryption|"
     r"master[_-]?key|access[_-]?key|_key$|^key$|dsn|webhook|hc[_-]?ping|"
     r"ntfy[_-]?topic|license)", re.I)
+NOT_SECRET_KEY = re.compile(
+    r"(expiry|expires|ttl|timeout|limit|policy|path|file|dir|enabled|"
+    r"enable|allow|length|^author$|^auth(entication)?_?type$|method|mode|"
+    r"provider|url|uri|header|name|user(name)?_field)$", re.I)
 URL_CREDS = re.compile(r"(?P<scheme>[a-z][a-z0-9+.-]*://)[^/\s:@]+:[^/\s@]+@", re.I)
 RANDOMISH = re.compile(r"^[A-Za-z0-9+/=_\-.$]{24,}$")
 IP_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
 KV_LINE = re.compile(
-    r"^(?P<lead>\s*-?\s*)(?P<q>[\"']?)(?P<key>[A-Za-z_][A-Za-z0-9_.\-]*)(?P=q)"
+    r"^(?P<lead>\s*(?:#+\s*)?-?\s*)(?P<q>[\"']?)(?P<key>[A-Za-z_][A-Za-z0-9_.\-]*)(?P=q)"
     r"(?P<sep>\s*[:=]\s*)(?P<val>.*?)(?P<trail>(?:\s+#.*)?\s*)$")
 PLACEHOLDER = "CHANGE_ME"
 
@@ -76,6 +80,8 @@ class Sanitizer:
         self.user = user
         self.home = home
         self.report = []
+        self.env_mode = False
+        self.counts = {}
 
     def note(self, msg):
         self.report.append(msg)
@@ -106,7 +112,7 @@ class Sanitizer:
                 sum(1 for m in IP_RE.finditer(text) if is_private_ip(m.group(0)))
             text = new
         if self.user:
-            text = sub(r"\b" + re.escape(self.user) + r"\b", "titan", text, "user name")
+            text = sub(r"\b" + re.escape(self.user) + r"\b", "titan", text, "user name", re.I)
         for label, n in counts.items():
             self.note(f"  {where}: replaced {n} x {label}")
         return text
@@ -140,22 +146,37 @@ class Sanitizer:
                     out.append(line)
                     continue
                 reason = None
-                if SECRET_KEY.search(key) and not re.fullmatch(r"(true|false|\d+)", bare, re.I):
+                trivial = re.fullmatch(r"(true|false|yes|no|on|off|null|none|\d+[smhdw]?)", bare, re.I)
+                if self.env_mode and not trivial:
+                    reason = "env value"
+                elif SECRET_KEY.search(key) and not NOT_SECRET_KEY.search(key) and not trivial:
                     reason = "secret-looking key"
                 elif looks_random(bare):
                     reason = "random-looking value"
                 if reason:
+                    self.counts[reason] = self.counts.get(reason, 0) + 1
                     q = val[0] if val[:1] in "\"'" else ""
                     body = (m.group("lead") + m.group("q") + key + m.group("q") +
                             m.group("sep") + q + PLACEHOLDER + q + m.group("trail"))
-                    self.note(f"  {where}: {key} -> {PLACEHOLDER} ({reason})")
+                    if reason != "env value":
+                        self.note(f"  {where}: {key} -> {PLACEHOLDER} ({reason})")
                     line = body + ("\n" if line.endswith("\n") else "")
             out.append(line)
         return "".join(out)
 
-    def process(self, src: Path, dst: Path, where: str):
+    def process(self, src: Path, dst: Path, where: str, env=False):
         text = src.read_text(errors="replace")
+        self.env_mode = env
+        if env:
+            # Keep only KEY=VALUE lines, commented or not; drop prose comments.
+            kept = [l for l in text.splitlines(keepends=True) if KV_LINE.match(l.rstrip("\n"))]
+            text = "".join(kept)
+        self.counts = {}
         text = self.scrub_values(text, where)
+        if self.counts.get("env value"):
+            self.note(f"  {where}: {self.counts['env value']} value(s) -> {PLACEHOLDER}"
+                      " (all non-trivial .env values)")
+        self.env_mode = False
         text = self.scrub_text(text, where)
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_text(text)
@@ -172,9 +193,13 @@ def leftovers(export: Path, needles):
             for label, needle in needles:
                 if needle and needle.lower() in low:
                     hits.append(f"  {f.relative_to(export)}:{n} contains the {label}")
-            for tok in re.findall(r"[A-Za-z0-9+/=_\-]{32,}", line):
-                if looks_random(tok):
-                    hits.append(f"  {f.relative_to(export)}:{n} has a long random-looking string")
+            if re.search(r"sha256:[0-9a-f]{64}", line):
+                line = re.sub(r"sha256:[0-9a-f]{64}", "", line)  # image digests are public
+            for tok in re.findall(r"[A-Za-z0-9+/_\-]{24,}={0,2}", line):
+                if looks_random(tok) and not re.fullmatch(r"[A-Z0-9_]+", tok):
+                    m = KV_LINE.match(line)
+                    key = m.group("key") if m else "(no key)"
+                    hits.append(f"  {f.relative_to(export)}:{n} key {key}: long random-looking string")
                     break
     return hits
 
@@ -209,7 +234,7 @@ def main():
             s.process(c, out / d.name / c.name, f"{d.name}/{c.name}")
         env = d / ".env"
         if env.is_file():
-            s.process(env, out / d.name / ".env.example", f"{d.name}/.env -> .env.example")
+            s.process(env, out / d.name / ".env.example", f"{d.name}/.env -> .env.example", env=True)
         for pat in EXTRA_PATTERNS:
             for f in d.glob(pat):
                 rel = f.relative_to(d)

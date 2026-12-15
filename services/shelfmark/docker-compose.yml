@@ -1,0 +1,15 @@
+services:
+  shelfmark:
+    image: ghcr.io/calibrain/shelfmark:latest
+    container_name: shelfmark
+    environment:
+      PUID: 1000
+      PGID: 1000
+    ports:
+      - 8084:8084
+    restart: unless-stopped
+    volumes:
+      - /home/titan/audiobookshelf/books:/books # Default destination for book downloads
+      - /home/titan/shelfmark/config:/config # App configuration
+      # Required for torrent / usenet - path must match your download client's volume exactly
+      - /home/titan/qbittorrent/downloads:/downloads

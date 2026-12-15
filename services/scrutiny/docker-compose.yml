@@ -1,0 +1,20 @@
+services:
+  scrutiny:
+    image: ghcr.io/analogj/scrutiny:latest-omnibus
+    container_name: scrutiny
+    restart: unless-stopped
+    cap_add:
+      - SYS_RAWIO   # smartctl raw disk access
+      - SYS_ADMIN   # required for NVMe passthrough (upstream issue #26)
+    ports:
+      - "8080:8080" # web UI / API
+    volumes:
+      - /run/udev:/run/udev:ro                    # device metadata for the collector
+      - /home/titan/scrutiny/config:/opt/scrutiny/config
+      - /home/titan/scrutiny/influxdb:/opt/scrutiny/influxdb
+    devices:
+      # One line per disk. List yours with: lsblk -d -o NAME,MODEL,TRAN
+      # Letters can change between boots; check after adding or removing disks.
+      - /dev/sda
+      - /dev/sdb
+      - /dev/nvme0

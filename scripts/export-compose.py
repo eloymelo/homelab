@@ -39,7 +39,7 @@ SECRET_KEY = re.compile(
     r"(pass(word|wd)?|secret|token|api[_-]?key|apikey|private|salt|"
     r"credential|creds|auth|jwt|cookie|session|signature|encryption|"
     r"master[_-]?key|access[_-]?key|_key$|^key$|dsn|webhook|hc[_-]?ping|"
-    r"ntfy[_-]?topic|license)", re.I)
+    r"ntfy[_-]?topic|license|(^|_)pin($|_)|passcode|otp)", re.I)
 NOT_SECRET_KEY = re.compile(
     r"(expiry|expires|ttl|timeout|limit|policy|path|file|dir|enabled|"
     r"enable|allow|length|^author$|^auth(entication)?_?type$|method|mode|"
@@ -147,9 +147,12 @@ class Sanitizer:
                     continue
                 reason = None
                 trivial = re.fullmatch(r"(true|false|yes|no|on|off|null|none|\d+[smhdw]?)", bare, re.I)
+                secret_key = SECRET_KEY.search(key) and not NOT_SECRET_KEY.search(key)
+                if secret_key and bare:
+                    trivial = re.fullmatch(r"(true|false|yes|no|on|off)", bare, re.I)  # a numeric PIN is still a secret
                 if self.env_mode and not trivial:
                     reason = "env value"
-                elif SECRET_KEY.search(key) and not NOT_SECRET_KEY.search(key) and not trivial:
+                elif secret_key and not trivial:
                     reason = "secret-looking key"
                 elif looks_random(bare):
                     reason = "random-looking value"
@@ -195,7 +198,9 @@ def leftovers(export: Path, needles):
                     hits.append(f"  {f.relative_to(export)}:{n} contains the {label}")
             if re.search(r"sha256:[0-9a-f]{64}", line):
                 line = re.sub(r"sha256:[0-9a-f]{64}", "", line)  # image digests are public
-            for tok in re.findall(r"[A-Za-z0-9+/_\-]{24,}={0,2}", line):
+            # Judge the value, not the key name in front of it.
+            value_part = re.sub(r"^\s*(?:#+\s*)?-?\s*[\"']?[A-Za-z_][A-Za-z0-9_.\-]*[\"']?\s*[:=]", "", line)
+            for tok in re.findall(r"[A-Za-z0-9+/_\-]{24,}={0,2}", value_part):
                 if looks_random(tok) and not re.fullmatch(r"[A-Z0-9_]+", tok):
                     m = KV_LINE.match(line)
                     key = m.group("key") if m else "(no key)"

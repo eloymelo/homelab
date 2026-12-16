@@ -1,0 +1,70 @@
+# Kiwix library. One book per line: category/name.
+# Lines starting with "# " are OFF. `kiwix-sync.py list` shows sizes for all of them;
+# remove the "# " in front of the ones you want, then run `kiwix-sync.py sync`.
+#
+# Variants: _maxi = with pictures, _nopic = text only (about half), _mini = intros only.
+
+# --- Encyclopedia ---
+wikipedia/wikipedia_pt_all_maxi
+# wikipedia/wikipedia_pt_all_nopic
+wikipedia/wikipedia_en_all_maxi
+# wikipedia/wikipedia_en_all_nopic
+# wikipedia/wikipedia_en_all_mini
+
+# --- Dictionaries and books ---
+wiktionary/wiktionary_pt_all_nopic
+wiktionary/wiktionary_en_all_nopic
+wikibooks/wikibooks_pt_all_maxi
+wikibooks/wikibooks_en_all_maxi
+wikisource/wikisource_pt_all_maxi
+gutenberg/gutenberg_pt_all
+
+# --- Health and practical skills ---
+wikipedia/wikipedia_en_medicine_maxi
+other/zimgit-medicine_en
+other/zimgit-post-disaster_en
+other/zimgit-water_en
+other/zimgit-food-preparation_en
+ifixit/ifixit_en_all
+
+# --- Travel and places ---
+wikivoyage/wikivoyage_pt_all_maxi
+wikivoyage/wikivoyage_en_all_maxi
+
+# --- Tech (for fixing things when nothing else is online) ---
+stack_exchange/askubuntu.com_en_all
+stack_exchange/unix.stackexchange.com_en_all
+stack_exchange/superuser.com_en_all
+stack_exchange/serverfault.com_en_all
+devdocs/devdocs_en_docker
+devdocs/devdocs_en_bash
+devdocs/devdocs_en_python
+
+# --- Survival and practical ---
+other/trueprepper.com_en_all
+other/appropedia_en_all_maxi
+other/energypedia_en_all_maxi
+other/mdwiki_en_all_maxi
+other/zimgit-knots_en
+other/gardenology.org_en_all
+other/scoutwiki.org_en_all_maxi
+other/restarters_en_all_maxi
+other/theworldfactbook_en_all
+other/archlinux_en_all_maxi
+
+# --- Religion and philosophy ---
+gutenberg/gutenberg_en_lcc-b
+
+# --- Passing the time ---
+gutenberg/gutenberg_en_lcc-pr
+gutenberg/gutenberg_en_lcc-ps
+gutenberg/gutenberg_en_lcc-pz
+wikiquote/wikiquote_pt_all_maxi
+wikiquote/wikiquote_en_all_maxi
+phet/phet_pt_all
+other/explainxkcd_en_all_maxi
+
+# --- Video ---
+ted/ted_mul_ted-ed
+other/crashcourse_en_all
+ted/ted_mul_brazil

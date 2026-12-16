@@ -94,6 +94,8 @@ are covered automatically, and compose files come along with their data.
 /home/titan/.vscode-server
 
 # Re-downloadable media, models and downloads
+# (the Kiwix library gets its own one-copy mirror instead, see services/kiwix)
+/home/titan/kiwix/data
 /home/titan/media/movies
 /home/titan/media/tv
 /home/titan/media/downloads

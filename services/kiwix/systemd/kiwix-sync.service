@@ -1,0 +1,10 @@
+[Unit]
+Description=Update Kiwix ZIM files
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 %h/kiwix/kiwix-sync.py sync
+ExecStartPost=/bin/sh -c 'mountpoint -q /media/backup || { echo "backup drive not mounted, copy skipped"; exit 1; }; rsync -a --delete --exclude=.partial %h/kiwix/data/ /media/backup/kiwix/'

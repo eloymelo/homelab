@@ -3,7 +3,7 @@
     - type: search
       search-engine: https://searxng.your-domain.com/search?q={QUERY}
       new-tab: false
-      placeholder: Search the web or your services… (!yt, !r, !ac)
+      placeholder: Search the web or your services… (!yt, !r, !ym, !gh)
       bangs:
         - title: YouTube
           shortcut: "!yt"
@@ -19,6 +19,7 @@
           url: https://github.com/search?q={QUERY}
 
   columns:
+    # ---------- Left: time and reading ----------
     - size: small
       widgets:
         - type: calendar
@@ -40,90 +41,164 @@
             - url: https://ishadeed.com/feed.xml
               title: Ahmad Shadeed
 
+    # ---------- Middle: the server ----------
     - size: full
       widgets:
-        - type: monitor
-          cache: 5m
+        - type: group
           title: Services
-          style: compact
-          sites:
-            - title: AdGuard Home
-              url: http://your-server-ip:3001/
-              icon: di:adguard-home
-            - title: Vaultwarden
-              url: http://your-server-ip:8001/
-              icon: di:vaultwarden
-            - title: NPM
-              url: http://your-server-ip:81/
-              icon: di:nginx-proxy-manager
-            - title: Beszel
-              url: http://your-server-ip:8090/
-              icon: di:beszel
-            - title: Scrutiny
-              url: http://your-server-ip:8080/
-              icon: di:scrutiny
-              alt-status-codes: [302]
-            - title: Dockhand
-              url: http://your-server-ip:3002/
-              icon: di:dockhand.png
-            - title: Syncthing
-              url: http://your-server-ip:8384/
-              icon: di:syncthing
-            - title: Termix
-              url: http://your-server-ip:8081/
-              icon: di:termix
-            - title: qBittorrent
-              url: http://your-server-ip:8091/
-              icon: di:qbittorrent
-            - title: Open WebUI
-              url: http://your-server-ip:3003/
-              icon: di:open-webui
-            - title: SearXNG
-              url: http://your-server-ip:8888/
-              icon: di:searxng
-            - title: Redlib
-              url: http://your-server-ip:8082/
-              icon: di:redlib
-            - title: Navidrome
-              url: http://your-server-ip:4533/
-              icon: di:navidrome
-              alt-status-codes: [302]
-            - title: Audiobookshelf
-              url: http://your-server-ip:13378/ping
-              icon: di:audiobookshelf
-            - title: Stirling-PDF
-              url: http://your-server-ip:8085/
-              icon: di:stirling-pdf
-            - title: Wallos
-              url: http://your-server-ip:8282/
-              check-url: http://your-server-ip:8282/health.php
-              icon: di:wallos.png
-            - title: Actual
-              url: http://your-server-ip:5006/
-              icon: di:actual-budget
-            - title: Cloudflared
-              url: https://www.cloudflare.com/cdn-cgi/trace
-              check-url: https://www.cloudflare.com/cdn-cgi/trace
-              icon: di:cloudflare
+          widgets:
+            - type: monitor
+              title: Infra
+              cache: 5m
+              style: compact
+              sites:
+                - title: AdGuard Home
+                  url: http://your-server-ip:3001/
+                  icon: di:adguard-home
+                - title: NPM
+                  url: http://your-server-ip:81/
+                  icon: di:nginx-proxy-manager
+                - title: Cloudflared
+                  url: https://www.cloudflare.com/cdn-cgi/trace
+                  check-url: https://www.cloudflare.com/cdn-cgi/trace
+                  icon: di:cloudflare
+                - title: Vaultwarden
+                  url: http://your-server-ip:8001/
+                  icon: di:vaultwarden
+                - title: Dockhand
+                  url: http://your-server-ip:3002/
+                  icon: di:dockhand.png
+                - title: Beszel
+                  url: http://your-server-ip:8090/
+                  icon: di:beszel
+                - title: Scrutiny
+                  url: http://your-server-ip:8080/
+                  icon: di:scrutiny
+                  alt-status-codes: [302]
+                - title: Termix
+                  url: http://your-server-ip:8081/
+                  icon: di:termix
+                - title: Syncthing
+                  url: http://your-server-ip:8384/
+                  icon: di:syncthing
+
+            - type: monitor
+              title: Media
+              cache: 5m
+              style: compact
+              sites:
+                - title: Jellyfin
+                  url: http://your-server-ip:8096/
+                  icon: di:jellyfin
+                  alt-status-codes: [302]
+                - title: Navidrome
+                  url: http://your-server-ip:4533/
+                  icon: di:navidrome
+                  alt-status-codes: [302]
+                - title: Audiobookshelf
+                  url: http://your-server-ip:13378/ping
+                  icon: di:audiobookshelf
+                - title: Immich
+                  url: http://your-server-ip:2283/
+                  icon: di:immich
+                - title: qBittorrent
+                  url: http://your-server-ip:8091/
+                  icon: di:qbittorrent
+                - title: Radarr
+                  url: http://your-server-ip:7878/
+                  icon: di:radarr
+                - title: Sonarr
+                  url: http://your-server-ip:8989/
+                  icon: di:sonarr
+                - title: Prowlarr
+                  url: http://your-server-ip:9696/
+                  icon: di:prowlarr
+                - title: Seerr
+                  url: http://your-server-ip:5055/
+                  icon: di:jellyseerr
+                  alt-status-codes: [302, 307]
+
+            - type: monitor
+              title: Tools & AI
+              cache: 5m
+              style: compact
+              sites:
+                - title: LibreChat
+                  url: http://your-server-ip:3080/
+                  icon: di:librechat
+                - title: SearXNG
+                  url: http://your-server-ip:8888/
+                  icon: di:searxng
+                - title: Redlib
+                  url: http://your-server-ip:8082/
+                  icon: di:redlib
+                - title: Stirling-PDF
+                  url: http://your-server-ip:8085/
+                  icon: di:stirling-pdf
+                - title: Wallos
+                  url: http://your-server-ip:8282/
+                  check-url: http://your-server-ip:8282/health.php
+                  icon: di:wallos.png
+                - title: Actual
+                  url: http://your-server-ip:5006/
+                  icon: di:actual-budget
+                - title: Kiwix
+                  url: http://your-server-ip:8199/
+                  icon: di:kiwix
+                - title: LibreTranslate
+                  url: http://your-server-ip:5000/
+                  icon: di:libretranslate
 
         - type: group
           widgets:
             - type: docker-containers
               title: Containers
             - type: server-stats
-              name: Server
-              cpu-temp-sensor: k10temp-pci-00c3
-              hide-swap: true
-              mountpoints:
-                "/":
-                  name: Root
-                "/media/backup":
-                  name: Backup
-                "/boot/efi":
-                  hide: true
+              title: Server stats
+              servers:
+                - type: local
+                  name: Server
+                  cpu-temp-sensor: k10temp-pci-00c3
+                  hide-swap: true
+                  mountpoints:
+                    "/":
+                      name: Root
+                    "/media/backup":
+                      name: Backup
+                    "/boot/efi":
+                      hide: true
+            - type: dns-stats
+              title: DNS
+              service: adguard
+              url: http://your-server-ip:3001/
+              username: ${ADGUARD_USER}
+              password: ${ADGUARD_PASSWORD}
 
+    # ---------- Right: status at a glance ----------
     - size: small
       widgets:
+        - type: custom-api
+          title: Backups
+          cache: 10m
+          url: https://healthchecks.io/api/v3/checks/
+          headers:
+            X-Api-Key: ${HC_API_KEY}
+          template: |
+            <ul class="list list-gap-10">
+            {{ range .JSON.Array "checks" }}
+              {{ $s := .String "status" }}
+              <li>
+                <div class="flex justify-between items-center">
+                  <span class="color-highlight">{{ .String "name" }}</span>
+                  <span class="{{ if eq $s "up" }}color-positive{{ else if eq $s "down" }}color-negative{{ else }}color-primary{{ end }}">{{ $s }}</span>
+                </div>
+                {{ if .String "last_ping" }}
+                <div class="size-h6">last run <span {{ .String "last_ping" | parseTime "rfc3339" | toRelativeTime }}></span> ago</div>
+                {{ end }}
+              </li>
+            {{ end }}
+            </ul>
+
         - type: weather
           location: Fortaleza, Brazil
           units: metric
@@ -139,6 +214,9 @@
             - ellite/Wallos
             - actualbudget/actual
             - Termix-SSH/Termix
+            - danny-avila/LibreChat
+            - mostlygeek/llama-swap
+            - hgaiser/moonshine
 
         - type: bookmarks
           title: Shortcuts
@@ -157,14 +235,21 @@
                   url: http://your-server-ip:8090/
                   icon: di:beszel
                   same-tab: true
+                - title: Scrutiny
+                  url: http://your-server-ip:8080/
+                  icon: di:scrutiny
+                  same-tab: true
+                - title: Healthchecks
+                  url: https://healthchecks.io/
+                  icon: di:healthchecks
             - title: AI
               color: 280 50 60
               links:
-                - title: Open WebUI
-                  url: http://your-server-ip:3003/
-                  icon: di:open-webui
+                - title: LibreChat
+                  url: http://your-server-ip:3080/
+                  icon: di:librechat
                   same-tab: true
-                - title: llama-swap
-                  url: http://your-server-ip:8086/
+                - title: llama-swap (start by hand)
+                  url: http://your-server-ip:8086/ui
                   icon: di:ollama
                   same-tab: true

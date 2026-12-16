@@ -1,14 +1,36 @@
 server:
   assets-path: /app/assets
 
+branding:
+  logo-text: H
+  app-name: homelab
+
 theme:
-  # Catppuccin Mocha — values from upstream docs/themes.md
-  background-color: 240 21 15
-  contrast-multiplier: 1.2
-  primary-color: 217 92 83
-  positive-color: 115 54 76
-  negative-color: 347 70 65
-  custom-css-file: /assets/user.css
+  # "Paper" — warm paper-and-ink palette (bg #1b1916, accent #e08a6d)
+  background-color: 36 10 10
+  primary-color: 15 65 65
+  positive-color: 95 28 58
+  negative-color: 355 60 64
+  contrast-multiplier: 1.15
+  text-saturation-multiplier: 0.6
+  custom-css-file: /assets/paper.css
+  presets:
+    paper-light:
+      # Light version (bg #faf7f2, accent #a2432b)
+      light: true
+      background-color: 38 44 96
+      primary-color: 12 58 40
+      positive-color: 95 35 32
+      negative-color: 355 60 42
+      contrast-multiplier: 1.1
+      text-saturation-multiplier: 0.5
+    catppuccin-mocha:
+      # Previous theme, kept in the picker
+      background-color: 240 21 15
+      contrast-multiplier: 1.2
+      primary-color: 217 92 83
+      positive-color: 115 54 76
+      negative-color: 347 70 65
 
 pages:
   - $include: home.yml

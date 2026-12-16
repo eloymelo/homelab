@@ -1,0 +1,48 @@
+/* Paper — warm serif styling for Glance.
+   Loads user.css first (if you have one), then sets Literata for headings. */
+@import url("/assets/user.css");
+
+@font-face {
+  font-family: "Literata";
+  src: url("/assets/fonts/literata-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Literata";
+  src: url("/assets/fonts/literata-latin-wght-italic.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+/* Widget titles: the site's section-label look, in Literata */
+.widget-header h2 {
+  font-family: "Literata", Georgia, serif;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 1.05em;
+}
+
+/* Page tabs in the top navigation */
+.nav-item {
+  font-family: "Literata", Georgia, serif;
+  font-size: 1.05em;
+}
+.nav-item.nav-item-current {
+  font-style: italic;
+}
+
+/* Logo letter */
+.logo {
+  font-family: "Literata", Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+}
+
+/* Softer, rounder panels */
+.widget-content {
+  border-radius: 6px;
+}

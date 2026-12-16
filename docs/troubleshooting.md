@@ -12,6 +12,7 @@ Every problem actually hit on this setup, with its cause.
 | `SSL_ERROR_UNRECOGNIZED_NAME_ALERT` | The wildcard certificate is not attached to that proxy host |
 | Cloudflare error 1033 | The tunnel connector is not running or not connected. Reinstall the service using the current tunnel's token |
 | Cloudflare error 1016 | The proxy host exists in NPM but the tunnel route was deleted. Re-add the public hostname, or remove the NPM host |
+| `all predefined address pools have been fully subnetted` | Docker ran out of networks, about 30 by default. Set `default-address-pools`, see [docker-install.md](docker-install.md) |
 
 ## Tailscale
 | Symptom | Cause and fix |

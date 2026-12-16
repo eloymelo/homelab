@@ -50,6 +50,35 @@ docker ps
 If that still needs `sudo`, the group membership has not applied to your
 current session yet.
 
+## More networks than Docker's default pool
+Every Compose stack gets its own network, and Docker's built-in address
+pool has room for only about 30. Past that, `docker compose up` fails
+with `all predefined address pools have been fully subnetted`. With 30+
+stacks, set a pool of small /24 networks before you hit it:
+
+```bash
+sudo cp /etc/docker/daemon.json /etc/docker/daemon.json.bak
+sudo python3 - <<'EOF'
+import json, pathlib
+p = pathlib.Path("/etc/docker/daemon.json")
+cfg = json.loads(p.read_text()) if p.exists() and p.read_text().strip() else {}
+cfg["default-address-pools"] = [{"base": "10.200.0.0/16", "size": 24}]
+p.write_text(json.dumps(cfg, indent=4) + "\n")
+print(p.read_text())
+EOF
+sudo dockerd --validate --config-file /etc/docker/daemon.json
+sudo systemctl restart docker
+```
+
+That's room for 256 networks. The script merges into the existing file,
+because the NVIDIA toolkit keeps its runtime setting there too. Pick a
+base range that your LAN, VPN and Tailscale (`100.64.0.0/10`) don't use.
+Existing networks keep their addresses; only new ones use the pool.
+`docker network prune` won't help when every network belongs to a
+running stack. The restart briefly restarts every container; note what's
+running first (`docker ps --format '{{.Names}}' | sort > /tmp/before.txt`)
+and compare afterwards.
+
 ## NVIDIA driver and Container Toolkit (Debian)
 Only needed for GPU containers (Jellyfin transcoding, local AI) and game
 streaming. The driver comes from NVIDIA's CUDA repository.

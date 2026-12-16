@@ -78,3 +78,15 @@ Cross-cutting things worth reading before debugging anything.
 21. Test a hypothesis before acting on it. Comparing the layer's API
     version against the loader's ruled out the obvious explanation in a
     minute.
+
+22. Defaults run out quietly. Docker's network pool fits about 30
+    stacks, and nothing warns you until the next `up` fails. Check the
+    limits of a default before relying on it at scale.
+
+23. Not everything belongs in a versioned backup. Large files that
+    change wholesale every month (offline libraries, here) grow a
+    no-retention repository without end; a plain mirror protects them at
+    a fixed size.
+
+24. Measure before blaming the network. One mirror served a file at
+    32 KB/s while another served it at 9 MB/s, over the same connection.

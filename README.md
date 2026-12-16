@@ -58,6 +58,8 @@ mesh VPN, and automated nightly backups with failure alerting.
 |---------|---------|------|
 | [SearXNG](services/searxng/) | Private metasearch engine | 8888 |
 | [Redlib](services/redlib/) | Private Reddit front end | 8082 |
+| [Kiwix](services/kiwix/) | Offline library: Wikipedia, dictionaries, books, first aid; monthly updates | 8199 |
+| [LibreTranslate](services/libretranslate/) | Offline machine translation | 5000 |
 | [llama-swap](services/llama-swap/) | Local models through llama.cpp, loaded on demand | 8086 |
 | [LibreChat](services/librechat/) | Chat front end for local and cloud models | 3080 |
 | [Open WebUI](services/open-webui/) | Previous chat front end | 3003 |

@@ -25,6 +25,7 @@ Ports on the host itself: 22 (SSH), 139 and 445 (Samba).
 | 3080 | LibreChat |
 | 4096 | Zerobyte |
 | 4533 | Navidrome |
+| 5000 | LibreTranslate |
 | 5006 | Actual Budget |
 | 5055 | Seerr |
 | 6767 | Bazarr |
@@ -45,6 +46,7 @@ Ports on the host itself: 22 (SSH), 139 and 445 (Samba).
 | 8096 | Jellyfin |
 | 8191 | Byparr |
 | 8192 | FlareSolverr |
+| 8199 | Kiwix |
 | 8282 | Wallos |
 | 8384, 21027/udp, 22000 | Syncthing, host networking |
 | 8686 | Lidarr |

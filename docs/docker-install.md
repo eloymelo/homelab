@@ -111,6 +111,21 @@ sudo systemctl restart docker
 docker run --rm --gpus all ubuntu nvidia-smi
 ```
 
+In compose files, request the GPU with the `deploy` block below rather
+than `runtime: nvidia`. It is what `--gpus all` does. On this server the
+`nvidia` runtime's hook crashed with a segmentation fault on every start
+(toolkit 1.20.2, driver 620.70.10) while this block worked:
+
+```yaml
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+```
+
 The Fedora driver install is in [local-ai-stack.md](local-ai-stack.md).
 
 ## Bringing every stack up after a restore

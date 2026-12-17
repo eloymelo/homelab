@@ -61,6 +61,7 @@ Every problem actually hit on this setup, with its cause.
 | USB backup drive drops out or resets under load | A JMicron bridge misbehaving under UAS. Force usb-storage with a quirk, see [restic-backups.md](restic-backups.md) |
 | `nvidia-smi: couldn't communicate with the NVIDIA driver` | The driver stack was removed as a cascading dependency. Reinstall the full package list and run `akmods --force` |
 | `libnvidia-ml.so.1: cannot open shared object` in a container | Same root cause as above |
+| `error running createRuntime hook #0: signal: segmentation fault` on start | The `nvidia` runtime's hook crashes (toolkit 1.20.2, driver 620.70.10); `--gpus all` still works. Replace `runtime: nvidia` with the `deploy` GPU block, see [docker-install.md](docker-install.md) |
 | MCE or `[Hardware Error]` in dmesg | Count distinct events, not log lines: `sudo journalctl -k \| grep "mce: \[Hardware Error\]: Machine check events logged"`. A single event is often benign. Watch for recurrence, run memtest86+, and check for a BIOS update |
 
 ## Base system, Debian

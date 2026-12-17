@@ -90,3 +90,8 @@ Cross-cutting things worth reading before debugging anything.
 
 24. Measure before blaming the network. One mirror served a file at
     32 KB/s while another served it at 9 MB/s, over the same connection.
+
+25. When one container fails, run the same request in a bare test
+    container. `ubuntu nvidia-smi` failing with `runtime: nvidia` but
+    working with `--gpus all` moved the problem from Jellyfin to the
+    runtime in two commands.

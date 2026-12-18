@@ -95,3 +95,9 @@ Cross-cutting things worth reading before debugging anything.
     container. `ubuntu nvidia-smi` failing with `runtime: nvidia` but
     working with `--gpus all` moved the problem from Jellyfin to the
     runtime in two commands.
+
+26. A setting written once and never rewritten goes stale. Nextcloud's
+    PHP kept container addresses from one start, and the first reboot
+    that renumbered the containers locked Apache out. Restarts couldn't
+    fix it; reading the start script showed that this setup should not
+    have the setting at all.

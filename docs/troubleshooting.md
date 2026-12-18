@@ -20,6 +20,11 @@ Every problem actually hit on this setup, with its cause.
 | Works on wifi, fails on mobile data | Missing `--advertise-routes`, or the route was never approved in the admin console |
 | Exit node not listed on a client | Not approved in the console, or not selected on that specific device |
 
+## Nextcloud
+| Symptom | Cause and fix |
+|---|---|
+| `Service Unavailable` on every page; `docker logs nextcloud-aio-nextcloud` repeats `Connection disallowed: IP address '…' has been dropped`; restarts don't help | PHP's `listen.allowed_clients` holds old container addresses. Behind a reverse proxy (`APACHE_PORT=11000`) AIO never updates that line, so the first renumbering after a reboot locks Apache out. Comment the line out and reload PHP, see [services/nextcloud](../services/nextcloud/README.md#service-unavailable-php-refuses-apache) |
+
 ## Media stack
 | Symptom | Cause and fix |
 |---|---|

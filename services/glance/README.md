@@ -45,6 +45,20 @@ another palette, convert its hex colours to HSL.
 - The DNS and Backups widgets read credentials from `.env`:
   `ADGUARD_USER`, `ADGUARD_PASSWORD`, and `HC_API_KEY` (a **read-only**
   Healthchecks API key).
+- Reddit refuses requests from home servers with a 403 (JSON and RSS
+  alike), so the built-in `reddit` widget shows an error. Read the
+  subreddit as RSS through [Redlib](../redlib/) instead, with RSS turned on
+  there:
+
+  ```yaml
+  - type: rss
+    title: r/selfhosted
+    limit: 8
+    collapse-after: 5
+    cache: 30m
+    feeds:
+      - url: http://your-server-ip:8082/r/selfhosted.rss
+  ```
 - `server-stats` reads CPU temperature from a named sensor
   (`k10temp-pci-00c3` on a Ryzen). Find yours with `sensors`, or remove
   the line.

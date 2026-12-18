@@ -25,6 +25,12 @@ Every problem actually hit on this setup, with its cause.
 |---|---|
 | `Service Unavailable` on every page; `docker logs nextcloud-aio-nextcloud` repeats `Connection disallowed: IP address '…' has been dropped`; restarts don't help | PHP's `listen.allowed_clients` holds old container addresses. Behind a reverse proxy (`APACHE_PORT=11000`) AIO never updates that line, so the first renumbering after a reboot locks Apache out. Comment the line out and reload PHP, see [services/nextcloud](../services/nextcloud/README.md#service-unavailable-php-refuses-apache) |
 
+## Glance
+| Symptom | Cause and fix |
+|---|---|
+| Reddit widget: `unexpected status code 403` with an HTML page as the response | Reddit blocks requests from the server's IP, for both JSON and RSS. Read the subreddit as RSS through Redlib, see [services/glance](../services/glance/README.md) |
+| Redlib feed: `Error: RSS is disabled on this instance` | Add `REDLIB_ENABLE_RSS=on` and `REDLIB_FULL_URL` to Redlib's `.env`, then `docker compose up -d` |
+
 ## Media stack
 | Symptom | Cause and fix |
 |---|---|

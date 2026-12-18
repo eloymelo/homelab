@@ -59,6 +59,8 @@ another palette, convert its hex colours to HSL.
     feeds:
       - url: http://your-server-ip:8082/r/selfhosted.rss
   ```
+  Several subreddits combine into one feed with `+`, for example
+  `/r/linux+debian+selfhosted.rss`.
 - `server-stats` reads CPU temperature from a named sensor
   (`k10temp-pci-00c3` on a Ryzen). Find yours with `sensors`, or remove
   the line.

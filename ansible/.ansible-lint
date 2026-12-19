@@ -1,0 +1,13 @@
+# Rules switched off on purpose for this single-host playbook:
+#   var-naming[no-role-prefix]: the roles share host_vars names (home, user); prefixes would only add noise.
+#   name[casing]: task names start with tool names in their own case (restic, zram, smartd).
+#   no-handler: some steps must run before the next task (reboot before mounting, zram rebuild),
+#               so they run inline on "changed" instead of as handlers at the end.
+#   latest[git]: the zsh plugins are cloned once (update: false), not tracked.
+#   command-instead-of-module: rsync and systemctl stop/start are used as the guide does.
+skip_list:
+  - var-naming[no-role-prefix]
+  - name[casing]
+  - no-handler
+  - latest[git]
+  - command-instead-of-module

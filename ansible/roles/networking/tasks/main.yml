@@ -1,0 +1,106 @@
+---
+# Guide: Networking — AdGuard first (the router hands out this server as DNS), a fallback DNS for
+# the server itself, Samba and Wake-on-LAN. Tailscale and cloudflared are in remote_access.
+- name: Is port 53 free? (Debian runs no DNS stub)
+  ansible.builtin.shell: set -o pipefail && ss -lntup | grep -E ':53\b' | grep -v docker-proxy || true
+  args:
+    executable: /bin/bash
+  register: port53
+  changed_when: false
+
+- name: Stop if something else holds port 53
+  ansible.builtin.assert:
+    that: port53.stdout | length == 0
+    fail_msg: "Port 53 is taken: {{ port53.stdout }}"
+    quiet: true
+
+- name: Start AdGuard Home first
+  ansible.builtin.command: docker compose up -d
+  args:
+    chdir: "{{ home }}/adguardhome"
+  become: false
+  register: adguard_up
+  changed_when: "'Started' in adguard_up.stderr or 'Created' in adguard_up.stderr"
+
+- name: Fallback DNS for the server itself, when AdGuard isn't answering
+  ansible.builtin.copy:
+    dest: /etc/resolv.conf.tail
+    content: "nameserver 1.1.1.1\noptions timeout:3\n"
+    mode: "0644"
+  register: resolv_tail
+
+- name: Rewrite resolv.conf with the fallback
+  ansible.builtin.command: dhcpcd -n {{ lan_interface }}
+  when: resolv_tail.changed
+  changed_when: true
+
+- name: Note the router step
+  ansible.builtin.set_fact:
+    manual_steps: "{{ manual_steps + ['Router: both DNS fields must be ' ~ server_ip ~ ' (skip if they already are). Test from the Mac: nslookup google.com ' ~ server_ip] }}"
+
+- name: Samba
+  ansible.builtin.apt:
+    name: samba
+    state: present
+
+- name: Keep Debian's smb.conf once
+  ansible.builtin.command: cp /etc/samba/smb.conf /etc/samba/smb.conf.bak-debian
+  args:
+    creates: /etc/samba/smb.conf.bak-debian
+
+- name: Remove Debian's [homes] share (it shows up as a second share)
+  ansible.builtin.replace:
+    path: /etc/samba/smb.conf
+    regexp: '^\[homes\]\n(?:(?!\[).*\n)*'
+    replace: ''
+  notify: Restart smbd
+
+- name: The eloy-home share
+  ansible.builtin.blockinfile:
+    path: /etc/samba/smb.conf
+    marker: "# {mark} eloy-home share"
+    block: |
+      [{{ user }}-home]
+         path = {{ home }}
+         browseable = yes
+         read only = no
+         valid users = {{ user }}
+         create mask = 0664
+         directory mask = 0775
+  notify: Restart smbd
+
+- name: Is the Samba user set?
+  ansible.builtin.shell: "set -o pipefail && pdbedit -L | cut -d: -f1"
+  args:
+    executable: /bin/bash
+  register: samba_users
+  changed_when: false
+
+- name: Set the Samba password from the prompt
+  ansible.builtin.shell: >-
+    set -o pipefail && printf '%s\n%s\n' "$SMBPW" "$SMBPW" | smbpasswd -s -a {{ user }}
+  args:
+    executable: /bin/bash
+  environment:
+    SMBPW: "{{ samba_password_input }}"
+  no_log: true
+  when: user not in samba_users.stdout_lines and samba_password_input | length > 0
+  changed_when: true
+
+- name: Note the Samba step left
+  ansible.builtin.set_fact:
+    manual_steps: "{{ manual_steps + ['Samba: run \"sudo smbpasswd -a ' ~ user ~ '\" alone, then \"sudo systemctl restart smbd\".'] }}"
+  when: user not in samba_users.stdout_lines and samba_password_input | length == 0
+
+- name: Wake-on-LAN at every boot (ifupdown reads ethernet-wol)
+  ansible.builtin.lineinfile:
+    path: /etc/network/interfaces
+    insertafter: '^iface {{ lan_interface }} inet dhcp'
+    line: "    ethernet-wol g"
+    backup: true
+  register: wol
+
+- name: Wake-on-LAN now
+  ansible.builtin.command: ethtool -s {{ lan_interface }} wol g
+  when: wol.changed
+  changed_when: true

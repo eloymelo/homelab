@@ -1,5 +1,7 @@
 # Quick Rebuild Checklist
 
+> The [Ansible playbook](../ansible/README.md) runs this order automatically, from the Mac over SSH.
+
 The order that has worked cleanly after a fresh OS install, most recently
 on Debian 13 (December 2026). Deviating from it tends to reproduce the
 exact problems listed in [troubleshooting.md](troubleshooting.md). Fedora

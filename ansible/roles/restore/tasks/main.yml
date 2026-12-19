@@ -1,0 +1,214 @@
+---
+# Guide: Backup drive and restore. The newest snapshot goes to ~/staging, then the folders move home.
+- name: Restic settings
+  ansible.builtin.set_fact:
+    restic: "restic -r /media/backup/restic-repo -p /etc/restic/password"
+    staging: "{{ home }}/staging"
+
+- name: Was the home restored on an earlier run?
+  ansible.builtin.stat:
+    path: /var/lib/athens-rebuild/restored
+  register: restored_marker
+
+- name: Restic config folder
+  ansible.builtin.file:
+    path: /etc/restic
+    state: directory
+    mode: "0700"
+
+- name: Is the password file there?
+  ansible.builtin.stat:
+    path: /etc/restic/password
+  register: restic_pw
+
+- name: Write the password file from the prompt
+  ansible.builtin.copy:
+    dest: /etc/restic/password
+    content: "{{ restic_password_input }}\n"
+    mode: "0600"
+  no_log: true
+  when: not restic_pw.stat.exists and restic_password_input | length > 0
+
+- name: Stop if there's no password
+  ansible.builtin.assert:
+    that: restic_pw.stat.exists or restic_password_input | length > 0
+    fail_msg: No restic password. Run again and type it at the first prompt.
+    quiet: true
+
+- name: Is there a staging folder from an earlier, unfinished run?
+  ansible.builtin.stat:
+    path: "{{ staging }}/home/{{ user }}"
+  register: staging_stat
+
+- name: Ask what to do with it
+  ansible.builtin.pause:
+    prompt: |
+      {{ staging }} is already there from an earlier run.
+      Type reuse to skip the restore and move its files home, or again to restore again (hours)
+  register: staging_choice
+  when: not restored_marker.stat.exists and staging_stat.stat.exists
+
+- name: Restore again or reuse
+  ansible.builtin.set_fact:
+    run_restore: "{{ not staging_stat.stat.exists or staging_choice.user_input | default('') == 'again' }}"
+
+- name: Stop on any other answer
+  ansible.builtin.assert:
+    that: not staging_stat.stat.exists or staging_choice.user_input | default('') in ['reuse', 'again']
+    fail_msg: Answer reuse or again.
+    quiet: true
+  when: not restored_marker.stat.exists
+
+- name: The restore itself
+  when: not restored_marker.stat.exists
+  block:
+    - name: List the snapshots
+      when: run_restore | bool
+      ansible.builtin.command: "{{ restic }} snapshots --json"
+      register: snapshots_json
+      changed_when: false
+
+    - name: Pick the newest snapshot that holds the home folder (or restic_snapshot if given)
+      when: run_restore | bool
+      ansible.builtin.set_fact:
+        snapshot: >-
+          {{ (snapshots_json.stdout | from_json | selectattr('short_id', 'equalto', restic_snapshot) | first)
+             if restic_snapshot is defined else
+             (snapshots_json.stdout | from_json | selectattr('paths', 'contains', home) | sort(attribute='time') | last) }}
+
+    - name: How much it restores
+      when: run_restore | bool
+      ansible.builtin.command: "{{ restic }} stats {{ snapshot.short_id }} --json"
+      register: snapshot_stats
+      changed_when: false
+
+    # Asked now, not from facts: root grew after the facts were gathered.
+    - name: Free space on / right now
+      when: run_restore | bool
+      ansible.builtin.command: df -B1 --output=avail /
+      register: root_df
+      changed_when: false
+
+    - name: Sizes
+      when: run_restore | bool
+      ansible.builtin.set_fact:
+        restore_bytes: "{{ (snapshot_stats.stdout | from_json).total_size }}"
+        root_free_bytes: "{{ root_df.stdout_lines[-1] | trim }}"
+
+    - name: Stop if it doesn't fit
+      when: run_restore | bool
+      ansible.builtin.assert:
+        that: restore_bytes | int < root_free_bytes | int
+        fail_msg: >-
+          The snapshot needs {{ (restore_bytes | int) | human_readable }} but / has
+          {{ (root_free_bytes | int) | human_readable }} free.
+        quiet: true
+
+    - name: Confirm the snapshot
+      when: run_restore | bool
+      ansible.builtin.pause:
+        prompt: |
+          Restore snapshot {{ snapshot.short_id }} ({{ snapshot.hostname }}, {{ snapshot.time[:16] | replace('T', ' ') }},
+          {{ (restore_bytes | int) | human_readable }}) into {{ staging }}?
+          It takes a few hours (702 GiB took 2 h 27 min). Press Enter to start, or Ctrl+C then A to stop
+
+    - name: Restore into staging (hours; progress is checked every minute)
+      when: run_restore | bool
+      ansible.builtin.command: >-
+        {{ restic }} restore {{ snapshot.short_id }} --target {{ staging }} --exclude-xattr security.selinux
+      async: 43200
+      poll: 60
+      register: restore_run
+      failed_when: false
+      changed_when: true
+
+    # One error is expected: a Wine folder's user.wine.sd attribute is too big for ext4.
+    - name: Errors other than the expected Wine attribute
+      when: run_restore | bool
+      ansible.builtin.set_fact:
+        restore_errors: >-
+          {{ (restore_run.stderr | default('')).splitlines() | select('search', '(?i)error')
+             | reject('search', 'user.wine.sd') | list }}
+
+    - name: Stop if the restore had real errors
+      when: run_restore | bool
+      ansible.builtin.assert:
+        that: restore_errors | length == 0
+        fail_msg: "{{ restore_errors[:20] }}"
+        quiet: true
+
+    - name: Move all visible folders home (never overwrites)
+      ansible.builtin.shell: mv -n -- {{ staging }}/home/{{ user }}/[!.]*/ {{ home }}/
+      args:
+        executable: /bin/bash
+      changed_when: true
+
+    - name: Check that none of the hidden items already exists at home (mv -n would skip it)
+      ansible.builtin.stat:
+        path: "{{ home }}/{{ item }}"
+      loop: "{{ restore_hidden_items }}"
+      register: hidden_at_home
+
+    - name: Stop if one does
+      ansible.builtin.assert:
+        that: hidden_at_home.results | selectattr('stat.exists') | list | length == 0
+        fail_msg: >-
+          Already in your home: {{ hidden_at_home.results | selectattr('stat.exists') | map(attribute='item') | join(', ') }}.
+          Merge or remove them, then run again with --tags restore.
+        quiet: true
+
+    - name: Move the hidden items you keep
+      ansible.builtin.command: mv -n -- {{ item }} {{ home }}/
+      args:
+        chdir: "{{ staging }}/home/{{ user }}"
+        removes: "{{ staging }}/home/{{ user }}/{{ item }}"
+      loop: "{{ restore_hidden_items }}"
+
+    - name: Folder for the rebuild's markers
+      ansible.builtin.file:
+        path: /var/lib/athens-rebuild
+        state: directory
+        mode: "0755"
+
+    - name: Remember that the restore is done
+      ansible.builtin.copy:
+        dest: /var/lib/athens-rebuild/restored
+        content: "{{ (snapshot.short_id ~ ' ' ~ snapshot.time) if run_restore | bool else 'reused staging' }}\n"
+        mode: "0644"
+
+- name: Is the Hugging Face CLI working?
+  ansible.builtin.command: "{{ home }}/.local/bin/hf version"
+  become: false
+  register: hf_check
+  changed_when: false
+  failed_when: false
+
+- name: Install the Hugging Face CLI fresh (--force rebuilds a half-made environment)
+  ansible.builtin.shell: set -o pipefail && curl -LsSf https://hf.co/cli/install.sh | bash -s -- --force
+  args:
+    executable: /bin/bash
+  become: false
+  when: hf_check.rc != 0
+  changed_when: true
+
+- name: The PATH line it needs in ~/.zshrc
+  ansible.builtin.blockinfile:
+    path: "{{ home }}/.zshrc"
+    marker: "# {mark} Hugging Face CLI"
+    block: export PATH="{{ home }}/.local/bin:$PATH"
+  become: false
+
+# Read-only: restic restores each file's owner; never chown the whole home.
+- name: Owners that aren't you, outside staging
+  ansible.builtin.shell: >-
+    set -o pipefail &&
+    find {{ home }} -path {{ home }}/staging -prune -o \( ! -user {{ user }} -o ! -group {{ user }} \) -printf '%u:%g %P\n'
+    | awk -F'[ /]' '{print $1, $2}' | sort | uniq -c | sort -rn | head -20
+  args:
+    executable: /bin/bash
+  register: owners
+  changed_when: false
+
+- name: Show them (normal - www-data on nextcloud, 999 on databases, root on folders containers made)
+  ansible.builtin.debug:
+    var: owners.stdout_lines

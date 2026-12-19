@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Start every compose stack in ~/ except the skipped ones. --dry-run lists only.
+# Managed by the rebuild playbook: change the list in host_vars (up_all_skip).
+set -euo pipefail
+SKIP=({{ up_all_skip | join(' ') }})
+DRY=0; [[ "${1:-}" == "--dry-run" ]] && DRY=1
+for dir in "$HOME"/*/; do
+  name=$(basename "$dir")
+  [[ " ${SKIP[*]} " == *" $name "* ]] && { echo "skip  $name"; continue; }
+  compose=""
+  for f in docker-compose.yml docker-compose.yaml compose.yml compose.yaml; do
+    [[ -f "$dir$f" ]] && { compose="$f"; break; }
+  done
+  [[ -z "$compose" ]] && continue
+  echo "up    $name"
+  (( DRY )) || (cd "$dir" && docker compose up -d)
+done

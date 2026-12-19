@@ -1,0 +1,165 @@
+---
+# Guide: Docker services and up-all.sh, Media stack, Local AI, Offline library, Nextcloud AIO (start).
+- name: Compose files owned by someone else (must be none)
+  ansible.builtin.shell: >-
+    find {{ home }} -maxdepth 2 -path {{ home }}/staging -prune -o \( -name '*compose*.y*ml' ! -user {{ user }} \) -print
+  register: foreign_compose
+  changed_when: false
+
+- name: Stop if there are any
+  ansible.builtin.assert:
+    that: foreign_compose.stdout | length == 0
+    fail_msg: "Not owned by {{ user }}: {{ foreign_compose.stdout_lines }}"
+    quiet: true
+
+# Docker would create missing bind-mount folders as root.
+- name: Media folders and qBittorrent's category folders
+  ansible.builtin.file:
+    path: "{{ home }}/media/{{ item }}"
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: "0755"
+  loop:
+    - movies
+    - tv
+    - downloads
+    - downloads/radarr
+    - downloads/tv-sonarr
+    - downloads/lidarr
+
+- name: Is LibreTranslate's model folder there?
+  ansible.builtin.stat:
+    path: "{{ home }}/libretranslate/models"
+  register: lt_models
+
+- name: LibreTranslate runs as UID 1032, which must own its models
+  ansible.builtin.file:
+    path: "{{ home }}/libretranslate/models"
+    owner: "1032"
+    group: "1032"
+    recurse: true
+  when: lt_models.stat.exists
+
+- name: Kiwix books folder
+  ansible.builtin.file:
+    path: "{{ home }}/kiwix/data"
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: "0755"
+
+- name: Count the books already there
+  ansible.builtin.find:
+    paths: "{{ home }}/kiwix/data"
+    patterns: "*.zim"
+  register: zim_files
+
+- name: Is the backup drive's copy of the books there?
+  ansible.builtin.stat:
+    path: /media/backup/kiwix
+  register: kiwix_mirror
+
+- name: Bring the books back from the backup drive (~250 GB, instead of downloading them)
+  ansible.builtin.command: rsync -a /media/backup/kiwix/ {{ home }}/kiwix/data/
+  become: false
+  async: 43200
+  poll: 60
+  when: zim_files.matched == 0 and kiwix_mirror.stat.exists
+  changed_when: true
+
+- name: Kiwix's mirror folder on the backup drive
+  ansible.builtin.file:
+    path: /media/backup/kiwix
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: "0755"
+
+- name: Let user services run without a login (Kiwix's timer, Moonshine)
+  ansible.builtin.command: loginctl enable-linger {{ user }}
+  args:
+    creates: /var/lib/systemd/linger/{{ user }}
+
+- name: User systemd folder
+  ansible.builtin.file:
+    path: "{{ home }}/.config/systemd/user"
+    state: directory
+    mode: "0755"
+  become: false
+
+- name: Kiwix update job units
+  ansible.builtin.copy:
+    src: "{{ home }}/kiwix/systemd/{{ item }}"
+    dest: "{{ home }}/.config/systemd/user/{{ item }}"
+    remote_src: true
+    mode: "0644"
+  loop:
+    - kiwix-sync.service
+    - kiwix-sync.timer
+  become: false
+  register: kiwix_units
+
+- name: Your user ID, for the user service manager
+  ansible.builtin.command: id -u {{ user }}
+  register: user_uid
+  changed_when: false
+
+- name: Monthly Kiwix update job
+  ansible.builtin.systemd_service:
+    name: kiwix-sync.timer
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: "{{ kiwix_units.changed }}"
+  become: false
+  environment:
+    XDG_RUNTIME_DIR: /run/user/{{ user_uid.stdout }}
+    DBUS_SESSION_BUS_ADDRESS: unix:path=/run/user/{{ user_uid.stdout }}/bus
+
+- name: up-all.sh
+  ansible.builtin.template:
+    src: up-all.sh.j2
+    dest: "{{ home }}/scripts/up-all.sh"
+    mode: "0755"
+  become: false
+
+- name: Start every stack except the skipped ones
+  ansible.builtin.command: "{{ home }}/scripts/up-all.sh"
+  become: false
+  register: up_all
+  changed_when: "'Started' in up_all.stderr or 'Created' in up_all.stderr"
+
+- name: Start Nextcloud AIO's master container (it starts the rest)
+  ansible.builtin.command: docker compose up -d
+  args:
+    chdir: "{{ home }}/nextcloud"
+  become: false
+  register: aio_up
+  changed_when: "'Started' in aio_up.stderr or 'Created' in aio_up.stderr"
+
+- name: Model files for llama-swap (~28 GB, public)
+  ansible.builtin.command: >-
+    {{ home }}/.local/bin/hf download unsloth/gemma-4-26B-A4B-it-GGUF {{ item }}
+    --local-dir {{ home }}/models/gemma-4-26b-a4b-it
+  args:
+    creates: "{{ home }}/models/gemma-4-26b-a4b-it/{{ item }}"
+  loop:
+    - gemma-4-26B-A4B-it-UD-Q4_K_M.gguf
+    - gemma-4-26B-A4B-it-UD-IQ3_S.gguf
+    - MTP/mtp-gemma-4-26B-A4B-it-Q8_0.gguf
+  become: false
+  async: 21600
+  poll: 60
+  when: download_models | bool
+
+- name: Note the service steps left
+  ansible.builtin.set_fact:
+    manual_steps: >-
+      {{ manual_steps + [
+        'Nextcloud AIO: finish its setup at https://' ~ server_ip ~ ':8080, then run: ansible-playbook site.yml -K --tags nextcloud_files',
+        'qBittorrent: if the restored config has no WebUI password, get the temporary one from "docker logs qbittorrent" and set a permanent one; then Test the download client in Radarr and Sonarr.',
+        'Radarr and Sonarr: mkdir ~/media/movies/_placeholder ~/media/tv/_placeholder, then Update All and Wanted, Missing, Search All; remove the placeholders after the first imports.',
+        'Jellyfin: Dashboard, Libraries, Scan All Libraries.',
+        'llama-swap stays stopped (it is on the skip list); start it with: cd ~/llama-swap && docker compose up -d'
+      ] }}

@@ -1,0 +1,67 @@
+---
+# Rebuild the server from a fresh Debian 13 install, in the order of the rebuild guide.
+#   ansible-playbook site.yml -K
+# Re-running is safe: finished steps are skipped. One part only: --tags docker (see README).
+
+- name: Make sure Python is there for Ansible
+  hosts: athens
+  gather_facts: false
+  become: true
+  tags: [always]
+  tasks:
+    - name: Install python3 on a minimal Debian
+      ansible.builtin.raw: test -e /usr/bin/python3 || (apt-get update && apt-get install -y python3)
+      register: python_bootstrap
+      changed_when: "'Setting up' in python_bootstrap.stdout"
+
+- name: Rebuild the server
+  hosts: athens
+  become: true
+  vars_prompt:
+    - name: restic_password_input
+      prompt: "restic repository password (Enter to skip if /etc/restic/password already exists)"
+      private: true
+      default: ""
+    - name: cloudflared_token_input
+      prompt: "cloudflared tunnel token (Enter to skip if the tunnel service is installed)"
+      private: true
+      default: ""
+    - name: samba_password_input
+      prompt: "Samba password for the share (Enter to skip if already set)"
+      private: true
+      default: ""
+    - name: tailscale_authkey_input
+      prompt: "Tailscale auth key (Enter to skip; then run tailscale up by hand)"
+      private: true
+      default: ""
+
+  pre_tasks:
+    - name: Start the list of steps left for later
+      ansible.builtin.set_fact:
+        manual_steps: []
+      tags: [always]
+
+  roles:
+    - { role: base, tags: [base] }
+    - { role: storage, tags: [storage] }
+    - { role: cpu, tags: [cpu] }
+    - { role: shell, tags: [shell] }
+    - { role: nvidia, tags: [nvidia] }
+    - { role: docker, tags: [docker] }
+    - { role: remote_access, tags: [remote_access] }
+    - { role: backup_drive, tags: [backup_drive] }
+    - { role: restore, tags: [restore] }
+    - { role: system_configs, tags: [system_configs] }
+    - { role: networking, tags: [networking] }
+    - { role: services, tags: [services] }
+    - { role: gaming, tags: [gaming], when: install_gaming | bool }
+    - { role: maintenance, tags: [maintenance] }
+    # Only on request, see README:
+    - { role: nextcloud_files, tags: [never, nextcloud_files] }
+    - { role: enable_backups, tags: [never, enable_backups] }
+
+  post_tasks:
+    - name: What's left to do by hand
+      ansible.builtin.debug:
+        msg: "{{ manual_steps if manual_steps | length > 0 else ['Nothing left from this run.'] }}"
+      tags: [always]

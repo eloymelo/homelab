@@ -1,0 +1,40 @@
+---
+# Guide: zsh, Oh My Zsh, Powerlevel10k and plugins. Set up fresh, before the restore.
+- name: zsh
+  ansible.builtin.apt:
+    name: zsh
+    state: present
+
+- name: Oh My Zsh (unattended)
+  ansible.builtin.shell: >-
+    sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
+  args:
+    creates: "{{ home }}/.oh-my-zsh"
+  become: false
+
+- name: Powerlevel10k and the plugins
+  ansible.builtin.git:
+    repo: "{{ item.repo }}"
+    dest: "{{ home }}/.oh-my-zsh/custom/{{ item.dest }}"
+    depth: 1
+    update: false
+  loop:
+    - { repo: https://github.com/romkatv/powerlevel10k.git, dest: themes/powerlevel10k }
+    - { repo: https://github.com/zsh-users/zsh-autosuggestions, dest: plugins/zsh-autosuggestions }
+    - { repo: https://github.com/zsh-users/zsh-syntax-highlighting.git, dest: plugins/zsh-syntax-highlighting }
+  become: false
+
+- name: Theme and plugins in ~/.zshrc (zsh-syntax-highlighting last)
+  ansible.builtin.lineinfile:
+    path: "{{ home }}/.zshrc"
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+  loop:
+    - { regexp: '^ZSH_THEME=', line: 'ZSH_THEME="powerlevel10k/powerlevel10k"' }
+    - { regexp: '^plugins=\(', line: 'plugins=(git zsh-autosuggestions zsh-syntax-highlighting)' }
+  become: false
+
+- name: zsh as the login shell
+  ansible.builtin.user:
+    name: "{{ user }}"
+    shell: /usr/bin/zsh

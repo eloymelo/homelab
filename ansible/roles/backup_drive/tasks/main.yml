@@ -1,0 +1,41 @@
+---
+# Guide: Backup drive. The JMicron adapter misbehaves under UAS, so force usb-storage first.
+- name: USB quirk for the backup drive's adapter
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/jmicron-no-uas.conf
+    content: "options usb-storage quirks={{ backup_usb_quirk }}\n"
+    mode: "0644"
+  register: usb_quirk
+  when: backup_usb_quirk | length > 0
+
+- name: Rebuild the initramfs with the quirk
+  ansible.builtin.command: update-initramfs -u
+  when: usb_quirk is changed
+  changed_when: true
+
+- name: Reboot so the quirk applies
+  ansible.builtin.reboot:
+    reboot_timeout: 900
+  when: usb_quirk is changed
+
+- name: Mount the backup drive by UUID (nofail, so boot never hangs without it)
+  ansible.posix.mount:
+    src: "UUID={{ backup_uuid }}"
+    path: /media/backup
+    fstype: ext4
+    opts: defaults,nofail,x-systemd.device-timeout=10s
+    dump: "0"
+    passno: "2"
+    state: mounted
+  register: backup_mount
+
+- name: The restic repository must be on it
+  ansible.builtin.stat:
+    path: /media/backup/restic-repo
+  register: restic_repo
+
+- name: Stop if it isn't
+  ansible.builtin.assert:
+    that: restic_repo.stat.exists
+    fail_msg: /media/backup/restic-repo not found. Is the backup drive plugged in?
+    quiet: true

@@ -1,0 +1,150 @@
+---
+# Guide: Storage — one pool, no swap partition, zram.
+- name: Find each pool disk by its serial path
+  ansible.builtin.stat:
+    path: "/dev/disk/by-id/{{ item }}"
+  loop: "{{ pool_disks }}"
+  register: pool_disk_stat
+
+- name: Stop if a pool disk is missing
+  ansible.builtin.assert:
+    that: item.stat.exists
+    fail_msg: "/dev/disk/by-id/{{ item.item }} isn't there. Check the serials with: ls -l /dev/disk/by-id/"
+    quiet: true
+  loop: "{{ pool_disk_stat.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Resolve each disk to its device, transport and LVM group
+  ansible.builtin.shell: |
+    set -o pipefail
+    dev=$(readlink -f /dev/disk/by-id/{{ item | quote }})
+    tran=$(lsblk -dno TRAN "$dev")
+    vg=$(pvs --noheadings -o vg_name "$dev" 2>/dev/null | tr -d ' ')
+    echo "$dev $tran ${vg:-none}"
+  args:
+    executable: /bin/bash
+  loop: "{{ pool_disks }}"
+  register: pool_disk_info
+  changed_when: false
+
+- name: Read the results
+  ansible.builtin.set_fact:
+    pool_disks_resolved: >-
+      {{ pool_disks_resolved | default([]) + [{'id': item.item, 'dev': item.stdout.split()[0],
+         'tran': item.stdout.split()[1], 'vg': item.stdout.split()[2]}] }}
+  loop: "{{ pool_disk_info.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Stop unless every pool disk is a SATA disk (the USB backup drive must never join)
+  ansible.builtin.assert:
+    that: item.tran == 'sata'
+    fail_msg: "{{ item.id }} is {{ item.dev }} on '{{ item.tran }}', not sata. Stopping before anything is erased."
+    quiet: true
+  loop: "{{ pool_disks_resolved }}"
+  loop_control:
+    label: "{{ item.id }}"
+
+- name: List the disks that still have to join the pool
+  ansible.builtin.set_fact:
+    pool_disks_new: "{{ pool_disks_resolved | rejectattr('vg', 'equalto', volume_group) | list }}"
+
+- name: Confirm before erasing
+  ansible.builtin.pause:
+    prompt: |
+      These disks will be ERASED and added to {{ volume_group }}:
+      {% for d in pool_disks_new %}
+        {{ d.dev }}  ({{ d.id }})
+      {% endfor %}
+      Type erase and press Enter to go on, anything else to stop
+  register: erase_confirm
+  when: pool_disks_new | length > 0
+
+- name: Stop if erasing wasn't confirmed
+  ansible.builtin.assert:
+    that: erase_confirm.user_input | default('') == 'erase'
+    fail_msg: Not confirmed; no disk was touched.
+  when: pool_disks_new | length > 0
+
+- name: Wipe the new disks and their partitions
+  ansible.builtin.shell: |
+    set -eo pipefail
+    for p in $(lsblk -nrpo NAME {{ item.dev | quote }} | tail -n +2); do wipefs -a "$p"; done
+    wipefs -a {{ item.dev | quote }}
+  args:
+    executable: /bin/bash
+  loop: "{{ pool_disks_new }}"
+  loop_control:
+    label: "{{ item.dev }}"
+  changed_when: true
+
+- name: Add them to the volume group
+  ansible.builtin.shell: |
+    set -e
+    pvcreate {{ item.dev | quote }}
+    vgextend {{ volume_group | quote }} {{ item.dev | quote }}
+  loop: "{{ pool_disks_new }}"
+  loop_control:
+    label: "{{ item.dev }}"
+  changed_when: true
+
+- name: Check for the installer's swap volume
+  ansible.builtin.stat:
+    path: "/dev/{{ volume_group }}/swap_1"
+  register: swap_lv
+
+- name: Remove the installer's swap volume
+  ansible.builtin.shell: |
+    set -e
+    swapoff /dev/{{ volume_group }}/swap_1 || true
+    lvremove -y /dev/{{ volume_group }}/swap_1
+  when: swap_lv.stat.exists
+  changed_when: true
+
+- name: Comment the swap line out of fstab
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^([^#].*swap_1.*)$'
+    replace: '#\1'
+
+- name: Stop boot from waiting for the deleted swap
+  ansible.builtin.copy:
+    dest: /etc/initramfs-tools/conf.d/resume
+    content: "RESUME=none\n"
+    mode: "0644"
+  notify: Update initramfs
+
+- name: Read the volume group's free space
+  ansible.builtin.command: vgs --noheadings --units b --nosuffix -o vg_free {{ volume_group }}
+  register: vg_free
+  changed_when: false
+
+- name: Grow root over all the free space
+  ansible.builtin.command: lvextend -r -l +100%FREE /dev/{{ volume_group }}/root
+  when: vg_free.stdout | trim | int > 0
+  changed_when: true
+
+- name: zram tools
+  ansible.builtin.apt:
+    name: zram-tools
+    state: present
+
+- name: zram settings (zstd, 25% of RAM, high priority)
+  ansible.builtin.lineinfile:
+    path: /etc/default/zramswap
+    regexp: "^#?{{ item.key }}="
+    line: "{{ item.key }}={{ item.value }}"
+  loop:
+    - { key: ALGO, value: zstd }
+    - { key: PERCENT, value: "25" }
+    - { key: PRIORITY, value: "100" }
+  register: zram_conf
+
+# restart alone keeps the install-time device; stop, then start.
+- name: Rebuild the zram device with the new settings
+  ansible.builtin.shell: |
+    systemctl stop zramswap
+    systemctl start zramswap
+  when: zram_conf.changed
+  changed_when: true

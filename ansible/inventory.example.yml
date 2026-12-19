@@ -1,0 +1,6 @@
+# Copy to inventory.yml (ignored by git) and set the server's address.
+all:
+  hosts:
+    athens:
+      ansible_host: your-server-ip
+      ansible_user: eloy

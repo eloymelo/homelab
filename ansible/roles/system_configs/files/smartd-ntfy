@@ -1,0 +1,4 @@
+#!/bin/sh
+TOPIC=$(cat /etc/ntfy-topic)
+curl -s -H "Title: SMART ${SMARTD_FAILTYPE} on ${SMARTD_DEVICE}" -H "Priority: high" -H "Tags: warning" \
+     -d "${SMARTD_MESSAGE}" "https://ntfy.sh/${TOPIC}" >/dev/null

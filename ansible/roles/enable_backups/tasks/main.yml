@@ -1,0 +1,39 @@
+---
+# Guide: Backups — the restic timer, as the very last step: --tags enable_backups
+- name: Is staging gone? (its leftovers would land in the snapshot)
+  ansible.builtin.stat:
+    path: "{{ home }}/staging"
+  register: staging_left
+
+- name: Stop while staging is there
+  ansible.builtin.assert:
+    that: not staging_left.stat.exists
+    fail_msg: "Delete {{ home }}/staging first (sudo rm -rf {{ home }}/staging), then run this again."
+    quiet: true
+
+- name: The backup setup must be in place
+  ansible.builtin.stat:
+    path: /etc/restic/backup.sh
+  register: backup_sh
+
+- name: Stop without it
+  ansible.builtin.assert:
+    that: backup_sh.stat.exists
+    fail_msg: /etc/restic/backup.sh is missing; it comes from the old /etc in staging (system_configs).
+    quiet: true
+
+- name: Dry run
+  ansible.builtin.command: /etc/restic/backup.sh --dry-run
+  changed_when: false
+
+- name: Nightly backup timer
+  ansible.builtin.systemd_service:
+    name: restic-backup.timer
+    enabled: true
+    state: started
+
+- name: First backup now (re-reads everything after a restore, writes almost nothing)
+  ansible.builtin.systemd_service:
+    name: restic-backup.service
+    state: started
+    no_block: true

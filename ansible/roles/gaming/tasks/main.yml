@@ -1,0 +1,265 @@
+---
+# Guide: Steam, Moonshine, MangoHud and GE-Proton. PES 2021 and F1 25 stay manual (VNC installers).
+- name: contrib and non-free (Steam is in contrib)
+  ansible.builtin.replace:
+    path: /etc/apt/sources.list
+    regexp: '\bmain non-free-firmware\b'
+    replace: 'main contrib non-free non-free-firmware'
+
+- name: Foreign architectures
+  ansible.builtin.command: dpkg --print-foreign-architectures
+  register: foreign_arch
+  changed_when: false
+
+- name: 32-bit packages
+  ansible.builtin.command: dpkg --add-architecture i386
+  when: "'i386' not in foreign_arch.stdout_lines"
+  changed_when: true
+
+- name: Accept the Steam license ahead of time (the installer asks otherwise)
+  ansible.builtin.debconf:
+    name: "{{ item.0 }}"
+    question: "{{ item.1.question }}"
+    value: "{{ item.1.value }}"
+    vtype: "{{ item.1.vtype }}"
+  loop: "{{ ['steam', 'steam-installer'] | product(steam_license) | list }}"
+  vars:
+    steam_license:
+      - { question: steam/question, value: I AGREE, vtype: select }
+      - { question: steam/license, value: "", vtype: note }
+  loop_control:
+    label: "{{ item.0 }} {{ item.1.question }}"
+
+- name: Steam and MangoHud
+  ansible.builtin.apt:
+    name:
+      - steam-installer
+      - mangohud
+    update_cache: true
+    state: present
+
+# Debian's launcher looks at ~/.steam/steam. Without these links it starts a first install with no
+# display and quits ("Installation cancelled"; Moonlight shows error 503).
+- name: Remove an empty debian-installation folder from a failed launch
+  ansible.builtin.command: rmdir {{ home }}/.steam/debian-installation
+  args:
+    removes: "{{ home }}/.steam/debian-installation"
+  become: false
+  failed_when: false
+
+- name: ~/.steam
+  ansible.builtin.file:
+    path: "{{ home }}/.steam"
+    state: directory
+    mode: "0755"
+  become: false
+
+- name: Point Steam at the restored library
+  ansible.builtin.file:
+    src: "{{ home }}/.local/share/Steam"
+    dest: "{{ home }}/.steam/{{ item }}"
+    state: link
+    force: true
+  loop: [steam, root]
+  become: false
+
+- name: Is Moonshine installed?
+  ansible.builtin.command: dpkg-query -W -f='${Status}' moonshine
+  register: moonshine_pkg
+  changed_when: false
+  failed_when: false
+
+- name: Install the latest Moonshine release
+  when: "'install ok installed' not in moonshine_pkg.stdout"
+  block:
+    - name: Latest Moonshine release
+      ansible.builtin.uri:
+        url: https://api.github.com/repos/hgaiser/moonshine/releases/latest
+        return_content: true
+      register: moonshine_release
+
+    - name: Its .deb and checksums
+      ansible.builtin.set_fact:
+        moonshine_assets: >-
+          {{ moonshine_release.json.assets | selectattr('name', 'search', '(_amd64\.deb|^SHA256SUMS)$')
+             | items2dict(key_name='name', value_name='browser_download_url') }}
+
+    - name: Download folder
+      ansible.builtin.file:
+        path: /tmp/moonshine
+        state: directory
+        mode: "0755"
+
+    - name: Download them
+      ansible.builtin.get_url:
+        url: "{{ item.value }}"
+        dest: "/tmp/moonshine/{{ item.key }}"
+        mode: "0644"
+      loop: "{{ moonshine_assets | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Check the .deb against SHA256SUMS
+      ansible.builtin.command: sha256sum -c SHA256SUMS --ignore-missing
+      args:
+        chdir: /tmp/moonshine
+      changed_when: false
+
+    - name: Install Moonshine
+      ansible.builtin.apt:
+        deb: "/tmp/moonshine/{{ moonshine_assets.keys() | select('search', '\\.deb$') | first }}"
+
+- name: Groups Moonshine needs
+  ansible.builtin.user:
+    name: "{{ user }}"
+    groups: [input, render, moonshine]
+    append: true
+  register: moonshine_groups
+
+- name: Moonshine as a system service for the user
+  ansible.builtin.systemd_service:
+    name: "moonshine@{{ user }}"
+    enabled: true
+    state: started
+
+- name: Is Moonshine's restored config there?
+  ansible.builtin.stat:
+    path: "{{ home }}/.config/moonshine/config.toml"
+  register: moonshine_conf
+
+- name: Debian's Steam path in Moonshine's config (Fedora used /usr/bin/steam)
+  ansible.builtin.replace:
+    path: "{{ home }}/.config/moonshine/config.toml"
+    regexp: '/usr/bin/steam'
+    replace: '/usr/games/steam'
+    backup: true
+  become: false
+  when: moonshine_conf.stat.exists
+  register: moonshine_path
+
+- name: Covers for the Steam and Steam Desktop tiles
+  ansible.builtin.get_url:
+    url: "https://raw.githubusercontent.com/LizardByte/Sunshine/master/src_assets/common/assets/{{ item.src }}"
+    dest: "{{ home }}/.config/moonshine/{{ item.dest }}"
+    mode: "0644"
+  loop:
+    - { src: steam.png, dest: steam-boxart.png }
+    - { src: desktop.png, dest: desktop-boxart.png }
+  become: false
+  when: moonshine_conf.stat.exists
+
+- name: boxart lines in Moonshine's config
+  ansible.builtin.lineinfile:
+    path: "{{ home }}/.config/moonshine/config.toml"
+    insertafter: '^title = "{{ item.title }}"$'
+    line: 'boxart = "{{ home }}/.config/moonshine/{{ item.file }}"'
+  loop:
+    - { title: Steam, file: steam-boxart.png }
+    - { title: Steam Desktop, file: desktop-boxart.png }
+  become: false
+  when: moonshine_conf.stat.exists
+  register: moonshine_boxart
+
+- name: Restart Moonshine after config changes
+  ansible.builtin.systemd_service:
+    name: "moonshine@{{ user }}"
+    state: restarted
+  when: moonshine_path is changed or moonshine_boxart is changed
+
+# Moonshine 0.22's Vulkan layer breaks Direct3D games here; it's off for everything Moonshine starts.
+- name: Session environment folder
+  ansible.builtin.file:
+    path: "{{ home }}/.config/environment.d"
+    state: directory
+    mode: "0755"
+  become: false
+
+- name: Turn off Moonshine's Vulkan layer for games
+  ansible.builtin.copy:
+    dest: "{{ home }}/.config/environment.d/ferriscope.conf"
+    content: "DISABLE_FERRISCOPE_WSI=1\n"
+    mode: "0644"
+  become: false
+  register: ferriscope
+
+- name: Steam's compatibility tools folder
+  ansible.builtin.file:
+    path: "{{ home }}/.local/share/Steam/compatibilitytools.d"
+    state: directory
+    mode: "0755"
+  become: false
+
+- name: Latest GE-Proton release
+  ansible.builtin.uri:
+    url: https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest
+    return_content: true
+  register: ge_release
+
+- name: Is it installed?
+  ansible.builtin.stat:
+    path: "{{ home }}/.local/share/Steam/compatibilitytools.d/{{ ge_release.json.tag_name }}"
+  register: ge_dir
+
+- name: Install GE-Proton
+  when: not ge_dir.stat.exists
+  block:
+    - name: Its x86_64 files (a plain glob also matches the aarch64 build)
+      ansible.builtin.set_fact:
+        ge_assets: >-
+          {{ ge_release.json.assets | selectattr('name', 'search', '-x86_64\.(tar\.gz|sha512sum)$')
+             | items2dict(key_name='name', value_name='browser_download_url') }}
+
+    - name: Download them
+      ansible.builtin.get_url:
+        url: "{{ item.value }}"
+        dest: "/tmp/{{ item.key }}"
+        mode: "0644"
+      loop: "{{ ge_assets | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Check the checksum
+      ansible.builtin.command: sha512sum -c {{ ge_assets.keys() | select('search', 'sha512sum$') | first }}
+      args:
+        chdir: /tmp
+      changed_when: false
+
+    - name: Unpack it into Steam
+      ansible.builtin.unarchive:
+        src: "/tmp/{{ ge_assets.keys() | select('search', 'tar\\.gz$') | first }}"
+        dest: "{{ home }}/.local/share/Steam/compatibilitytools.d/"
+        remote_src: true
+      become: false
+
+- name: Is proton-cachyos (for F1 25) installed?
+  ansible.builtin.find:
+    paths: "{{ home }}/.local/share/Steam/compatibilitytools.d"
+    patterns: "proton-cachyos*"
+    file_type: directory
+  register: cachyos_dir
+
+- name: Is its tarball kept in downloads?
+  ansible.builtin.find:
+    paths: "{{ home }}/media/downloads"
+    patterns: "proton-cachyos-*.tar.xz"
+  register: cachyos_tar
+
+- name: Unpack proton-cachyos
+  ansible.builtin.unarchive:
+    src: "{{ (cachyos_tar.files | map(attribute='path') | sort | last) }}"
+    dest: "{{ home }}/.local/share/Steam/compatibilitytools.d/"
+    remote_src: true
+  become: false
+  when: cachyos_dir.matched == 0 and cachyos_tar.matched > 0
+
+- name: Reboot for the new groups and the session environment
+  ansible.builtin.reboot:
+    reboot_timeout: 900
+  when: moonshine_groups is changed or ferriscope is changed
+
+- name: Note the gaming steps left
+  ansible.builtin.set_fact:
+    manual_steps: >-
+      {{ manual_steps + ['Games: PES 2021 (BMPES, Sider, ReShade) and F1 25 stay manual; follow their sections in the guide.']
+         + (['proton-cachyos: its tarball is not in ~/media/downloads; download it again from the CachyOS releases.']
+            if cachyos_dir.matched == 0 and cachyos_tar.matched == 0 else []) }}

@@ -1,0 +1,60 @@
+---
+# Guide: Install Debian 13 → base packages and time sync.
+- name: Folder for the rebuild's markers
+  ansible.builtin.file:
+    path: /var/lib/athens-rebuild
+    state: directory
+    mode: "0755"
+
+# First run only: later runs must not upgrade the NVIDIA driver or Docker mid-run
+# (unattended-upgrades handles Debian's updates from then on).
+- name: Was the system upgraded on an earlier run?
+  ansible.builtin.stat:
+    path: /var/lib/athens-rebuild/upgraded
+  register: upgraded_marker
+
+- name: Upgrade everything
+  ansible.builtin.apt:
+    update_cache: true
+    upgrade: full
+  when: not upgraded_marker.stat.exists
+
+- name: Remember the upgrade
+  ansible.builtin.file:
+    path: /var/lib/athens-rebuild/upgraded
+    state: touch
+    mode: "0644"
+    modification_time: preserve
+    access_time: preserve
+
+- name: Base packages
+  ansible.builtin.apt:
+    name:
+      - curl
+      - wget
+      - git
+      - gnupg
+      - ca-certificates
+      - restic
+      - lm-sensors
+      - linux-cpupower
+      - tmux
+      - smartmontools
+      - systemd-timesyncd
+      - rsync
+      - bind9-dnsutils
+      - python3-venv
+      - ethtool
+      - cron
+      - python3-debian   # for Ansible's deb822_repository (Docker's repository)
+    state: present
+
+- name: Check whether the clock syncs (a minimal install has no time sync)
+  ansible.builtin.command: timedatectl show --property=NTP --value
+  register: ntp_state
+  changed_when: false
+
+- name: Turn on time sync
+  ansible.builtin.command: timedatectl set-ntp true
+  when: ntp_state.stdout != "yes"
+  changed_when: true

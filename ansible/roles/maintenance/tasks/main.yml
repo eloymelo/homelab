@@ -1,0 +1,81 @@
+---
+# Guide: Backups and updates — Timeshift (system snapshots) and unattended security updates.
+# The restic timer is the very last step: --tags enable_backups.
+- name: Is Timeshift set up on this system yet?
+  ansible.builtin.stat:
+    path: /etc/timeshift/timeshift.json
+  register: ts_conf
+
+- name: Is there a Timeshift folder from an earlier install on the backup drive?
+  ansible.builtin.stat:
+    path: /media/backup/timeshift
+  register: ts_old
+
+- name: Remove the old Timeshift snapshots (they belong to the previous system)
+  when: not ts_conf.stat.exists and ts_old.stat.exists
+  block:
+    - name: Confirm
+      ansible.builtin.pause:
+        prompt: |
+          /media/backup/timeshift holds snapshots of the previous system. Delete it for good?
+          Type delete and press Enter, anything else to keep it and skip Timeshift
+      register: ts_delete
+
+    - name: Delete it
+      ansible.builtin.file:
+        path: /media/backup/timeshift
+        state: absent
+      when: ts_delete.user_input == 'delete'
+
+- name: Timeshift
+  ansible.builtin.apt:
+    name: timeshift
+    state: present
+
+- name: Timeshift settings (backup drive; daily 7, weekly 4, monthly 3; home and Docker excluded)
+  ansible.builtin.template:
+    src: timeshift.json.j2
+    dest: /etc/timeshift/timeshift.json
+    mode: "0644"
+  when: not ts_old.stat.exists or ts_conf.stat.exists or ts_delete.user_input | default('') == 'delete'
+
+- name: Is Timeshift configured now?
+  ansible.builtin.stat:
+    path: /etc/timeshift/timeshift.json
+  register: ts_conf_now
+
+- name: Existing snapshots
+  ansible.builtin.command: timeshift --list
+  register: ts_list
+  changed_when: false
+  failed_when: false
+  when: ts_conf_now.stat.exists
+
+- name: Baseline snapshot
+  ansible.builtin.command: timeshift --create --comments "Baseline after Debian rebuild"
+  when: ts_conf_now.stat.exists and 'No snapshots found' in ts_list.stdout
+  changed_when: true
+
+- name: Note that Timeshift was skipped
+  ansible.builtin.set_fact:
+    manual_steps: "{{ manual_steps + ['Timeshift: skipped because the old snapshots were kept; run again with --tags maintenance to set it up.'] }}"
+  when: not ts_conf_now.stat.exists
+
+- name: Unattended security updates
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+
+# What "dpkg-reconfigure -plow unattended-upgrades" writes when you answer Yes.
+- name: Turn them on
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    mode: "0644"
+
+- name: Note the backup step left
+  ansible.builtin.set_fact:
+    manual_steps: >-
+      {{ manual_steps + ['Backups, last: once everything works, delete ~/staging (sudo rm -rf ' ~ home ~ '/staging) and run: ansible-playbook site.yml -K --tags enable_backups'] }}

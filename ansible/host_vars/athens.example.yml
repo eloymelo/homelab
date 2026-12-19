@@ -1,0 +1,47 @@
+# Copy to host_vars/athens.yml (ignored by git) and fill in this machine's values.
+# None of these are secrets; secrets are asked for when the playbook runs.
+
+user: eloy
+home: /home/eloy
+lan_interface: enp5s0
+lan_subnet: 192.168.0.0/24
+server_ip: your-server-ip
+
+# LVM: the installer's volume group, and the SATA SSDs that join it.
+# Names from `ls -l /dev/disk/by-id/`, never sdX letters (they change between boots).
+volume_group: athens-vg
+pool_disks:
+  - ata-MODEL_SERIAL_1
+  - ata-MODEL_SERIAL_2
+
+# Backup HDD (ext4) with the restic repository; never part of the pool.
+backup_uuid: 00000000-0000-0000-0000-000000000000
+backup_usb_quirk: "152d:0578:u"   # JMicron JMS578 adapter; "" if your enclosure needs none
+
+# Stacks up-all.sh never starts.
+up_all_skip:
+  - gitea
+  - llama-swap
+  - lidarr
+  - nextcloud
+  - open-webui
+  - paperless
+  - redlib
+  - seafile
+  - strata
+  - syncthing
+  - termix
+  - uptime-kuma
+  - zerobyte
+
+# Hidden items moved from the restored home (everything else stays in ~/staging).
+restore_hidden_items:
+  - .config
+  - .local
+  - .vnc
+  - .vim
+  - .vimrc
+
+# Optional parts (each also has its own tag).
+install_gaming: true      # Steam, Moonshine, GE-Proton
+download_models: true     # ~28 GB of GGUF files for llama-swap

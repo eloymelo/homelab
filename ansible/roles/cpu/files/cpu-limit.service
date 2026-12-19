@@ -1,0 +1,13 @@
+[Unit]
+Description=Set CPU EPP to power (boost off in BIOS)
+After=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/bin/sh -c 'echo 0 > /sys/devices/system/cpu/cpufreq/boost'
+ExecStart=/bin/sh -c 'echo power | tee /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference'
+ExecStop=/bin/sh -c 'echo performance | tee /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference'
+
+[Install]
+WantedBy=multi-user.target

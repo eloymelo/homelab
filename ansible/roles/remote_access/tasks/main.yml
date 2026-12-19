@@ -1,0 +1,77 @@
+---
+# Guide: cloudflared and Tailscale, installed and then configured (Networking section).
+- name: Tailscale
+  ansible.builtin.shell: >-
+    set -o pipefail && curl -fsSL https://tailscale.com/install.sh | sh
+  args:
+    executable: /bin/bash
+    creates: /usr/bin/tailscale
+
+- name: IP forwarding for the exit node and subnet route
+  ansible.posix.sysctl:
+    name: "{{ item }}"
+    value: "1"
+    sysctl_file: /etc/sysctl.d/99-tailscale.conf
+    reload: true
+  loop:
+    - net.ipv4.ip_forward
+    - net.ipv6.conf.all.forwarding
+
+- name: Is Tailscale logged in?
+  ansible.builtin.command: tailscale status --json
+  register: ts_status
+  changed_when: false
+  failed_when: false
+
+- name: Read its state
+  ansible.builtin.set_fact:
+    ts_running: "{{ ts_status.rc == 0 and (ts_status.stdout | from_json).BackendState == 'Running' }}"
+
+- name: Join the tailnet with the auth key (exit node + home subnet, own DNS kept)
+  ansible.builtin.command: >-
+    tailscale up --auth-key={{ tailscale_authkey_input }}
+    --advertise-exit-node --advertise-routes={{ lan_subnet }} --accept-dns=false
+  when: not ts_running and tailscale_authkey_input | length > 0
+  no_log: true
+  changed_when: true
+
+- name: Note the Tailscale steps left
+  ansible.builtin.set_fact:
+    manual_steps: >-
+      {{ manual_steps + ([('Tailscale: run "sudo tailscale up --advertise-exit-node --advertise-routes=' ~ lan_subnet
+         ~ ' --accept-dns=false" and open the link it prints.')] if not ts_running and tailscale_authkey_input | length == 0 else [])
+         + (['Tailscale admin console: approve the exit node and the ' ~ lan_subnet ~ ' route, remove the old machine, and set the tailnet DNS server to the new Tailscale IP (tailscale ip -4).'] if not ts_running else []) }}
+
+- name: Cloudflare's signing key
+  ansible.builtin.get_url:
+    url: https://pkg.cloudflare.com/cloudflare-main.gpg
+    dest: /usr/share/keyrings/cloudflare-main.gpg
+    mode: "0644"
+
+- name: Cloudflare's repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/cloudflared.list
+    content: "deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main\n"
+    mode: "0644"
+
+- name: cloudflared
+  ansible.builtin.apt:
+    name: cloudflared
+    update_cache: true
+    state: present
+
+- name: Is the tunnel service installed?
+  ansible.builtin.stat:
+    path: /etc/systemd/system/cloudflared.service
+  register: cf_service
+
+- name: Install the tunnel service with the token
+  ansible.builtin.command: cloudflared service install {{ cloudflared_token_input }}
+  when: not cf_service.stat.exists and cloudflared_token_input | length > 0
+  no_log: true
+  changed_when: true
+
+- name: Note the tunnel step left
+  ansible.builtin.set_fact:
+    manual_steps: "{{ manual_steps + ['cloudflared: run the playbook again with the tunnel token (--tags remote_access), or install it by hand as in the guide.'] }}"
+  when: not cf_service.stat.exists and cloudflared_token_input | length == 0

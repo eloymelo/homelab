@@ -1,0 +1,45 @@
+---
+# Guide: NVIDIA driver from NVIDIA's CUDA repository for Debian 13 (Secure Boot must be off).
+- name: Check for NVIDIA's repository key
+  ansible.builtin.command: dpkg-query -W -f='${Status}' cuda-keyring
+  register: cuda_keyring
+  changed_when: false
+  failed_when: false
+
+- name: Download the CUDA keyring
+  ansible.builtin.get_url:
+    url: https://developer.download.nvidia.com/compute/cuda/repos/debian13/x86_64/cuda-keyring_1.1-1_all.deb
+    dest: /tmp/cuda-keyring_1.1-1_all.deb
+    mode: "0644"
+  when: "'install ok installed' not in cuda_keyring.stdout"
+
+- name: Install the CUDA keyring
+  ansible.builtin.apt:
+    deb: /tmp/cuda-keyring_1.1-1_all.deb
+  when: "'install ok installed' not in cuda_keyring.stdout"
+
+# linux-headers-amd64 first: without kernel headers the module isn't built.
+- name: Kernel headers, then the open driver
+  ansible.builtin.apt:
+    name:
+      - linux-headers-amd64
+      - nvidia-open
+    update_cache: true
+    state: present
+
+- name: Check that the driver is loaded
+  ansible.builtin.command: nvidia-smi -L
+  register: nvidia_check
+  changed_when: false
+  failed_when: false
+
+- name: Reboot to load the driver
+  ansible.builtin.reboot:
+    reboot_timeout: 900
+  when: nvidia_check.rc != 0
+
+- name: The GPU must show up now
+  ansible.builtin.command: nvidia-smi -L
+  register: nvidia_after
+  changed_when: false
+  when: nvidia_check.rc != 0

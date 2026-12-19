@@ -1,0 +1,117 @@
+---
+# Guide: Backups (restic setup), Power monitor and Disk health. Their files come from the old /etc in
+# staging. The restic timer is NOT enabled here: that's the last step (--tags enable_backups).
+- name: Old /etc in staging
+  ansible.builtin.set_fact:
+    old_etc: "{{ home }}/staging/etc"
+
+- name: Is staging still there?
+  ansible.builtin.stat:
+    path: "{{ old_etc }}"
+  register: old_etc_stat
+
+- name: Copy the configs from staging
+  when: old_etc_stat.stat.exists
+  block:
+    - name: restic backup script, excludes and Healthchecks URL (keeps the password file)
+      ansible.builtin.command: cp -an {{ old_etc }}/restic/. /etc/restic/
+      changed_when: false
+
+    - name: restic backup service and timer
+      ansible.builtin.copy:
+        src: "{{ old_etc }}/systemd/system/{{ item }}"
+        dest: /etc/systemd/system/{{ item }}
+        remote_src: true
+        mode: "0644"
+      loop:
+        - restic-backup.service
+        - restic-backup.timer
+      notify: Reload systemd
+
+    - name: Power monitor config
+      ansible.builtin.copy:
+        src: "{{ old_etc }}/power-monitor.conf"
+        dest: /etc/power-monitor.conf
+        remote_src: true
+        mode: "0644"
+
+    - name: Power monitor units
+      ansible.builtin.copy:
+        src: "{{ old_etc }}/systemd/system/{{ item }}"
+        dest: /etc/systemd/system/{{ item }}
+        remote_src: true
+        mode: "0644"
+      loop:
+        - power-estimator.service
+        - power-trend.service
+        - power-trend.timer
+      notify: Reload systemd
+
+    - name: ntfy topic (a secret; never printed)
+      ansible.builtin.copy:
+        src: "{{ old_etc }}/ntfy-topic"
+        dest: /etc/ntfy-topic
+        remote_src: true
+        mode: "0600"
+
+- name: restic folder stays root-only
+  ansible.builtin.file:
+    path: /etc/restic
+    state: directory
+    mode: "0700"
+
+- name: Apply unit changes
+  ansible.builtin.meta: flush_handlers
+
+- name: powerdash command
+  ansible.builtin.file:
+    src: "{{ home }}/scripts/power-dashboard.sh"
+    dest: /usr/local/bin/powerdash
+    state: link
+    force: true
+
+- name: Is the power monitor config in place?
+  ansible.builtin.stat:
+    path: /etc/power-monitor.conf
+  register: power_conf
+
+- name: Start the power monitor
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - power-estimator.service
+    - power-trend.timer
+  when: power_conf.stat.exists
+
+- name: smartd alert script
+  ansible.builtin.copy:
+    src: smartd-ntfy
+    dest: /usr/local/bin/smartd-ntfy
+    mode: "0755"
+  notify: Send a test alert
+
+- name: Keep Debian's smartd.conf once
+  ansible.builtin.command: cp /etc/smartd.conf /etc/smartd.conf.bak-debian
+  args:
+    creates: /etc/smartd.conf.bak-debian
+
+- name: Turn off the default scan line
+  ansible.builtin.replace:
+    path: /etc/smartd.conf
+    regexp: '^DEVICESCAN(?! -a -o on -S on -n standby,q)'
+    replace: '#DEVICESCAN'
+  notify: Restart smartd
+
+- name: Watch every drive, self-tests daily and weekly, alerts through ntfy
+  ansible.builtin.lineinfile:
+    path: /etc/smartd.conf
+    line: "DEVICESCAN -a -o on -S on -n standby,q -s (S/../.././04|L/../../7/06) -W 0,0,70 -m <nomailer> -M exec /usr/local/bin/smartd-ntfy"
+  notify: Restart smartd
+
+- name: smartd running
+  ansible.builtin.systemd_service:
+    name: smartmontools
+    enabled: true
+    state: started

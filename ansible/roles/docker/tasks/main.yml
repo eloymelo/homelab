@@ -1,0 +1,113 @@
+---
+# Guide: Docker from Docker's own repository, the address pool, and the NVIDIA Container Toolkit.
+- name: Keyring folder
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Docker's signing key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/debian/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+
+- name: Docker's repository
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: deb
+    uris: https://download.docker.com/linux/debian
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: stable
+    architectures: amd64
+    signed_by: /etc/apt/keyrings/docker.asc
+
+- name: Docker
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    update_cache: true
+    state: present
+
+- name: Put the user in the docker group
+  ansible.builtin.user:
+    name: "{{ user }}"
+    groups: docker
+    append: true
+  register: docker_group
+
+- name: NVIDIA Container Toolkit key
+  ansible.builtin.shell: >-
+    set -o pipefail &&
+    curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey |
+    gpg --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+  args:
+    executable: /bin/bash
+    creates: /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+
+- name: NVIDIA Container Toolkit repository
+  ansible.builtin.shell: >-
+    set -o pipefail &&
+    curl -s -L https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list |
+    sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g'
+    > /etc/apt/sources.list.d/nvidia-container-toolkit.list
+  args:
+    executable: /bin/bash
+    creates: /etc/apt/sources.list.d/nvidia-container-toolkit.list
+
+- name: NVIDIA Container Toolkit
+  ansible.builtin.apt:
+    name: nvidia-container-toolkit
+    update_cache: true
+    state: present
+
+- name: Check whether Docker knows the NVIDIA runtime
+  ansible.builtin.command: grep -q '"nvidia"' /etc/docker/daemon.json
+  register: ctk_configured
+  changed_when: false
+  failed_when: false
+
+- name: Register the NVIDIA runtime with Docker
+  ansible.builtin.command: nvidia-ctk runtime configure --runtime=docker
+  when: ctk_configured.rc != 0
+  changed_when: true
+  notify: Restart docker
+
+# Each stack gets its own network and Docker's default pool holds only ~30.
+- name: Read daemon.json
+  ansible.builtin.slurp:
+    src: /etc/docker/daemon.json
+  register: daemon_json_raw
+  failed_when: false
+
+- name: Merge the address pool into it, keeping everything else
+  ansible.builtin.set_fact:
+    daemon_json: >-
+      {{ ((daemon_json_raw.content | default('') | b64decode | trim) or '{}') | from_json
+         | combine({'default-address-pools': [{'base': '10.200.0.0/16', 'size': 24}]}) }}
+
+- name: Write daemon.json (checked by dockerd before it's saved)
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: "{{ daemon_json | to_nice_json(indent=4) }}\n"
+    mode: "0644"
+    backup: true
+    validate: dockerd --validate --config-file %s
+  notify: Restart docker
+
+- name: Apply Docker changes now
+  ansible.builtin.meta: flush_handlers
+
+# A new SSH session picks up the docker group.
+- name: Reconnect so the docker group applies
+  ansible.builtin.meta: reset_connection
+
+- name: GPU test container
+  ansible.builtin.command: docker run --rm --gpus all ubuntu nvidia-smi -L
+  become: false
+  register: gpu_test
+  changed_when: false

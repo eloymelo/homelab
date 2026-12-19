@@ -1,0 +1,38 @@
+---
+# Guide: Nextcloud AIO, step 2. Run after AIO's setup wizard has finished: --tags nextcloud_files
+- name: Ownership of the restored files
+  ansible.builtin.command: docker exec nextcloud-aio-nextcloud chown -R 33:0 /mnt/ncdata/
+  changed_when: true
+
+- name: Permissions of the restored files
+  ansible.builtin.command: docker exec nextcloud-aio-nextcloud chmod -R 750 /mnt/ncdata/
+  changed_when: true
+
+- name: Rescan all files
+  ansible.builtin.command: docker exec --user www-data nextcloud-aio-nextcloud php occ files:scan --all
+  register: nc_scan
+  changed_when: true
+
+- name: Scan result (should end with 0 errors)
+  ansible.builtin.debug:
+    msg: "{{ nc_scan.stdout_lines[-8:] }}"
+
+# Behind a reverse proxy (Apache on 11000) AIO never manages this line; if it's on, a reboot
+# that renumbers the containers locks Apache out with "Service Unavailable".
+- name: PHP's allowed clients line
+  ansible.builtin.command: docker exec nextcloud-aio-nextcloud grep -n '^listen.allowed_clients' /usr/local/etc/php-fpm.d/www.conf
+  register: nc_allowed
+  changed_when: false
+  failed_when: false
+
+- name: Comment it out
+  ansible.builtin.command: >-
+    docker exec --user root nextcloud-aio-nextcloud
+    sed -i 's/^listen.allowed_clients/;listen.allowed_clients/' /usr/local/etc/php-fpm.d/www.conf
+  when: nc_allowed.rc == 0
+  changed_when: true
+
+- name: Reload PHP
+  ansible.builtin.command: docker exec --user root nextcloud-aio-nextcloud killall -USR2 php-fpm
+  when: nc_allowed.rc == 0
+  changed_when: true

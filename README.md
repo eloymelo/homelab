@@ -70,6 +70,7 @@ earlier Ollama setup.
 ## Guides
 | Guide | Description |
 |-------|-------------|
+| [One-command rebuild](ansible/README.md) | Ansible playbook: fresh Debian 13 to the full setup, restore included |
 | [Rebuild checklist](docs/rebuild-checklist.md) | Order of operations after a fresh OS install |
 | [OS base setup](docs/os-base-setup.md) | Debian 13 first boot: time sync, storage pool, zram, DNS fallback, CPU limits |
 | [Docker install](docs/docker-install.md) | Docker Engine, NVIDIA driver and Container Toolkit, starting every stack |
